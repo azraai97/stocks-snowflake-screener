@@ -273,8 +273,8 @@ def main():
         inc, bs = f.get("inc") or [], f.get("bs") or []
         sh = shares.get(s)
         mcap = n.get("market_value") or (price * sh if sh else None)
-        if not sh and mcap:
-            sh = mcap / price
+        if mcap and price and (not sh or abs(sh * price / mcap - 1) > 0.5):
+            sh = mcap / price  # filings report one share class only (e.g. BRK.B) or none
         last = inc[-1] if inc else {}
         snap = {
             "price": price,
