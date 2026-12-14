@@ -41,7 +41,7 @@ def get(url, ua, accept="application/json", tries=3, timeout=40):
             last = e
             if i == 0 and "sec.gov" in url and e.code == 403:
                 try:
-                    print("  SEC said:", re.sub(r"<[^>]+>|\s+", " ", e.read().decode("utf-8", "replace"))[:400], file=sys.stderr)
+                    print("  SEC said:", re.sub(r"<[^>]+>|\s+", " ", (lambda b: gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b)(e.read()).decode("utf-8", "replace"))[:400], file=sys.stderr)
                 except Exception:
                     pass
             if e.code == 404:
