@@ -22,8 +22,8 @@ UNIVERSE = os.path.join(ROOT, "data", "universe.json")
 OUT = os.path.join(ROOT, "data", "stocks.json")
 REPO = os.environ.get("GITHUB_REPOSITORY", "snowflake-screener")
 # The SEC asks automated tools to send a contact email. Set the repo variable SEC_USER_AGENT
-# (for example "Your Name you@example.com") to use your own; the default names the Actions bot.
-SEC_UA = os.environ.get("SEC_USER_AGENT") or f"SnowflakeScreener/1.0 (github.com/{REPO}) 41898333+github-actions[bot]@users.noreply.github.com"
+# to your name and a contact email, for example "Your Name you@example.com". Without it the SEC refuses.
+SEC_UA = os.environ.get("SEC_USER_AGENT") or f"SnowflakeScreener/1.0 (+https://github.com/{REPO})"
 WEB_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
 
