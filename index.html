@@ -1,0 +1,2005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0f14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Snowflake">
+<title>Snowflake Stock Screener</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* One dark world, by choice. Layout: top bar, filter rail left, card grid right; a full-screen company report opens over it. */
+  --bg:#141a23; --surface:#1d2530; --surface-2:#252f3c; --line:#313c4b;
+  --ink:#f3f6f9; --ink-2:#b2bdca; --ink-3:#7f8b9a;
+  --accent:#1fb5a3; --accent-soft:#16383a;
+  --good:#3cc47c; --warn:#f0b23e; --bad:#ec5b4f;
+  --s0:#e2504a; --s1:#ef7d3c; --s2:#eabc3f; --s3:#9ccc4e; --s4:#36bb73;
+  --font-display:"Nunito Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-body:"Nunito Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--font-body);}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3,h4{font-family:var(--font-display);font-weight:800;margin:0;text-wrap:balance}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--ink-3)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.up{color:var(--good)} .down{color:var(--bad)}
+
+/* Top bar */
+header{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:12px 24px;background:#10151c;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand h1{font-size:19px;letter-spacing:.1px}
+.status{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;flex:1;min-width:260px;color:var(--ink-2);font-size:13px}
+.status b{color:var(--ink);font-weight:700}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ink-3);margin-right:6px;vertical-align:1px}
+.dot.ok{background:var(--good)} .dot.busy{background:var(--warn)} .dot.err{background:var(--bad)}
+.btn{border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:7px 14px;cursor:pointer;font-weight:700;white-space:nowrap;color:var(--ink)}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#06201d}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.ghost{background:transparent}
+.progress{flex-basis:100%;display:none;align-items:center;gap:12px;font-size:13px;color:var(--ink-2)}
+.progress.on{display:flex}
+.bar{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden;max-width:520px}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.banner{margin:14px 24px 0;padding:10px 14px;border-radius:8px;border:1px solid var(--line);border-left:4px solid var(--warn);background:var(--surface);display:none;gap:12px;align-items:center;flex-wrap:wrap}
+.banner.on{display:flex}
+.banner.err{border-left-color:var(--bad)}
+
+/* Layout */
+main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;padding:18px 24px 40px;align-items:start}
+@media (max-width:880px){main{grid-template-columns:1fr;padding:14px 16px 40px}}
+.rail{background:var(--surface);border:1px solid var(--line);border-radius:12px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+@media (max-width:880px){.rail{position:static;max-height:none}}
+.rail-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.rail-head h2{font-size:16px}
+.linkbtn{background:none;border:0;color:var(--accent);font-weight:700;cursor:pointer;padding:0}
+details.grp{border-bottom:1px solid var(--line)}
+details.grp>summary{list-style:none;cursor:pointer;padding:12px 16px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary::after{content:"+";color:var(--ink-3);font-size:18px;font-weight:600}
+details.grp[open]>summary::after{content:"–"}
+.grp .body{padding:0 16px 14px;display:flex;flex-direction:column;gap:10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-2)}
+.field input,.field select,.search{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+.search{margin:12px 16px 4px;width:calc(100% - 32px)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:4px 11px;font-size:12px;font-weight:600;cursor:pointer;color:var(--ink-2)}
+.chip:hover{color:var(--ink)}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.checks{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.checks label{display:flex;gap:8px;align-items:center;cursor:pointer}
+input[type=checkbox]{accent-color:var(--accent)}
+.hint{font-size:12px;color:var(--ink-3);margin:0}
+
+/* Results */
+.results{display:flex;flex-direction:column;gap:14px;min-width:0}
+.presets{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.presets .chip{padding:7px 14px;font-size:13px;white-space:nowrap}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.toolbar h2{font-size:22px}
+.toolbar .sub{color:var(--ink-3);font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:var(--surface);border:0;padding:6px 12px;cursor:pointer;font-weight:700;color:var(--ink-2)}
+.seg button[aria-pressed="true"]{background:var(--surface-2);color:var(--ink)}
+.sortsel{padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px 16px;cursor:pointer;display:flex;flex-direction:column;gap:10px;transition:border-color .15s,transform .15s}
+.card:hover{border-color:var(--accent);transform:translateY(-1px)}
+.card .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.card .tk{font-weight:800;font-size:16px}
+.card .nm{font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+.card .px{text-align:right;font-weight:700}
+.card .px small{display:block;font-weight:600;font-size:12px}
+.card .mid{display:flex;align-items:center;justify-content:center;position:relative}
+.card .tgt{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--ink-2);background:var(--surface-2);border-radius:8px;padding:6px 10px}
+.card .tgt b{color:var(--ink);font-weight:800}
+.card .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;border-top:1px solid var(--line);padding-top:10px}
+.card .stats div{display:flex;flex-direction:column;font-size:11px;color:var(--ink-3)}
+.card .stats b{font-size:14px;color:var(--ink);font-weight:700}
+.card .foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-2);gap:8px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:12px}
+.badge i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700;border:1px solid currentColor;white-space:nowrap}
+.pill.pass{color:var(--good)} .pill.review{color:var(--warn)} .pill.fail{color:var(--bad)} .pill.na{color:var(--ink-3)}
+.vtag{font-size:12px;font-weight:700}
+
+.tablewrap{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:940px}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+thead th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink-3);font-weight:700;background:var(--surface);position:sticky;top:0;cursor:pointer;user-select:none}
+thead th[aria-sort]{color:var(--ink)}
+thead th[aria-sort="descending"]::after{content:" ▾"} thead th[aria-sort="ascending"]::after{content:" ▴"}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--surface-2)}
+.co .tk{font-weight:800} .co .nm{font-size:12px;color:var(--ink-3);max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.empty{padding:48px 20px;text-align:center;color:var(--ink-3);background:var(--surface);border:1px dashed var(--line);border-radius:12px}
+.pager{display:flex;gap:8px;align-items:center;justify-content:center;font-size:13px;color:var(--ink-2)}
+.note{font-size:12px;color:var(--ink-3);margin:0;max-width:75ch}
+
+/* Company report */
+.report{position:fixed;inset:0;background:var(--bg);z-index:10;display:none;overflow:auto}
+.report.on{display:block}
+.rbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:14px;padding:10px 24px;background:#10151c;border-bottom:1px solid var(--line)}
+.rbar .t{font-weight:800}
+.rwrap{display:grid;grid-template-columns:200px minmax(0,1fr);gap:28px;max-width:1180px;margin:0 auto;padding:24px}
+@media (max-width:880px){.rwrap{grid-template-columns:1fr;padding:16px}.rnav{display:none}}
+.rnav{position:sticky;top:70px;align-self:start;display:flex;flex-direction:column;gap:2px}
+.rnav a{color:var(--ink-2);text-decoration:none;padding:8px 10px;border-radius:8px;font-weight:700;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+.rnav a:hover{background:var(--surface);color:var(--ink)}
+.rnav a span{color:var(--ink-3);font-weight:600}
+.rmain{display:flex;flex-direction:column;gap:22px;min-width:0}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+@media (max-width:700px){.hero{grid-template-columns:1fr;justify-items:center}}
+.hero h2{font-size:28px}
+.hero .meta{color:var(--ink-3);margin-top:2px}
+.hero .price{font-size:22px;font-weight:800;margin-top:8px}
+.rr{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+@media (max-width:700px){.rr{grid-template-columns:1fr}}
+.rr h4{font-size:13px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px}
+.rr ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:13px}
+.rr li{display:grid;grid-template-columns:16px 1fr;gap:8px;color:var(--ink-2)}
+.rr .rw::before{content:"★";color:var(--good)} .rr .rk::before{content:"!";color:var(--warn);font-weight:900;text-align:center}
+.sec{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:16px;scroll-margin-top:70px}
+.sec .sh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.sec h3{font-size:20px}
+.sec h3 small{color:var(--ink-3);font-weight:700;font-size:14px;margin-right:8px}
+.sec .score{font-weight:800}
+.cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px}
+@media (max-width:820px){.cols{grid-template-columns:1fr}}
+.cklist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.cklist li{display:grid;grid-template-columns:20px 1fr;gap:8px;align-items:start}
+.ck{width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;color:#0f1a14}
+.ck.y{background:var(--good)} .ck.n{background:var(--bad);color:#2a0c0a} .ck.u{background:var(--line);color:var(--ink-3)} .ck.r{background:var(--warn);color:#2a1d05}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px 16px}
+.kv div{display:flex;flex-direction:column;font-size:12px;color:var(--ink-3)}
+.kv b{font-size:16px;color:var(--ink);font-weight:800}
+.chart{width:100%;height:auto;display:block}
+.chart text{font-family:var(--font-body)}
+.about{font-size:14px;color:var(--ink-2);max-width:72ch;margin:0}
+.fintop{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.fintbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.fintbl{border-collapse:collapse;width:100%;min-width:560px;font-size:13px}
+.fintbl th,.fintbl td{padding:7px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.fintbl th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink-3);font-weight:700;background:var(--surface);cursor:default}
+.fintbl th:first-child,.fintbl td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);z-index:1}
+.fintbl tr.key td{font-weight:800;color:var(--ink)}
+.fintbl tr.sub td:first-child{padding-left:26px;color:var(--ink-2)}
+.fintbl tr.pct td{color:var(--ink-3);font-size:12px}
+.fintbl td{color:var(--ink-2)}
+.fintbl tbody tr:hover td{background:var(--surface-2)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--ink-3)}
+.tile b{font-size:20px;color:var(--ink);font-weight:800}
+.htbl td small{display:block;font-size:11px;color:var(--ink-3);font-weight:600}
+.htbl tr.nolink{cursor:default}
+.htbl input,.htbl select{width:100%;min-width:64px;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.htbl select{min-width:84px}
+.htbl input.w{min-width:150px}
+.hbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.hbar .fx{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.hbar .fx .field{width:120px}
+.hold{display:flex;flex-direction:column;gap:12px}
+.tip{position:fixed;pointer-events:none;background:#0b0f15;border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12px;display:none;z-index:20}
+@media (prefers-reduced-motion:reduce){.bar i,.card{transition:none}}
+
+/* Phone layout */
+.only-m{display:none}
+@media (max-width:880px){
+  .only-m{display:inline-flex}
+  .rail{display:none}
+  .rail.open{display:block;position:fixed;inset:0;z-index:9;max-height:none;border-radius:0;border:0}
+  .rail-head{position:sticky;top:0;background:var(--surface);z-index:1}
+  .rnav{display:none !important}
+  .rbar{flex-wrap:wrap;padding:10px 14px}
+  .rbar .muted{display:none}
+  .rbar .t{flex:1}
+  header{padding:12px 16px}
+  .banner{margin:12px 16px 0}
+}
+@media (max-width:600px){
+  .grid{grid-template-columns:1fr;gap:10px}
+  .card{display:grid;grid-template-columns:92px minmax(0,1fr);column-gap:12px;row-gap:6px;padding:12px}
+  .card .mid{grid-column:1;grid-row:1 / span 4;align-self:center}
+  .card>:not(.mid){grid-column:2}
+  .card .mid svg{width:92px;height:92px}
+  .card .nm{max-width:130px}
+  .card .stats{padding-top:6px}
+  .card .stats b{font-size:13px}
+  .card .foot .muted{display:none}
+  .card .foot{justify-content:flex-start;flex-wrap:wrap}
+  .toolbar h2{font-size:19px}
+  .hero{padding:16px}
+  .hero h2{font-size:22px}
+  .sec{padding:16px}
+  .presets .chip{padding:6px 12px}
+}
+
+/* Phone: bottom tab bar, list rows, holdings cards (only at 600px and below) */
+.tabbar{display:none}
+@media (max-width:600px){
+  header{gap:8px 14px;padding:10px 14px}
+  .brand h1{font-size:17px}
+  .status{font-size:12px;min-width:0;gap:4px 14px;flex-basis:100%}
+  header>div:nth-child(3){width:100%}
+  header>div:nth-child(3) .btn{flex:1;min-height:40px}
+  header>.btn,header .btn{padding:7px 11px;font-size:13px}
+  main{padding:12px 12px calc(96px + env(safe-area-inset-bottom,0px))}
+  .banner{margin:10px 12px 0}
+  .toolbar{gap:8px 10px}
+  .toolbar .sub{font-size:12px}
+  #btnFilters,.seg[aria-label="Market"],#vHold{display:none !important}
+  .seg button{min-height:38px;padding:6px 14px}
+  .sortsel{min-height:38px}
+  .field input,.field select,.search,.sortsel,.htbl input,.htbl select,.he input,.he select{font-size:16px}
+  .pager .btn{min-height:40px}
+  .tabbar{display:flex;position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:8;background:#10151c;border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 22px rgba(0,0,0,.45);padding:5px;gap:4px}
+  .tabbar button{flex:1;min-height:46px;border:0;border-radius:10px;background:transparent;color:var(--ink-2);font-weight:800;font-size:13px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.15}
+  .tabbar button small{font-size:10px;font-weight:700;color:var(--ink-3)}
+  .tabbar button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+  .tabbar button[aria-pressed="true"] small{color:var(--accent)}
+  /* list rows (the Table view on a phone) */
+  .mlist{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .mrow{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+  .mrow:last-child{border-bottom:0}
+  .mrow:active{background:var(--surface-2)}
+  .mrow .tk{font-weight:800;font-size:15px;display:flex;gap:8px;align-items:center}
+  .mrow .nm{font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mrow .mt{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:3px;font-size:12px}
+  .mrow .mr{text-align:right;display:flex;flex-direction:column;gap:1px;font-size:12px;color:var(--ink-3)}
+  .mrow .mr b{font-size:15px;color:var(--ink)}
+  /* holdings */
+  .tiles{grid-template-columns:1fr 1fr;gap:8px}
+  .tile{padding:10px 12px}
+  .tile b{font-size:17px}
+  .hcards{display:flex;flex-direction:column;gap:10px}
+  .hcard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+  .hcard[data-s]{cursor:pointer}
+  .hcard .hc-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+  .hcard .tk{font-weight:800;font-size:15px}
+  .hcard .nm{font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hcard .mr{text-align:right;display:flex;flex-direction:column;font-size:12px;color:var(--ink-3)}
+  .hcard .mr b{font-size:16px;color:var(--ink)}
+  .hcard .hc-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--line);padding-top:10px}
+  .hcard .hc-stats div{display:flex;flex-direction:column;font-size:11px;color:var(--ink-3);min-width:0}
+  .hcard .hc-stats b{font-size:13px;color:var(--ink);font-weight:700}
+  .hcard .hc-stats small{font-size:11px;font-weight:600}
+  .hbar .fx{width:100%}
+  .hbar .fx .field{width:auto;flex:1 1 30%}
+  .hbar>span:last-child{width:100%}
+  .hbar>span:last-child .btn{flex:1;min-height:42px}
+  .he{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+  .he input,.he select{width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+  .he .row2{align-items:end}
+  .he .btn{min-height:42px}
+  /* company report */
+  .rbar{flex-wrap:nowrap;gap:10px;padding:8px 12px;min-height:50px}
+  .rbar .btn{padding:7px 10px;font-size:13px}
+  .rbar .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .rwrap{padding:0 12px 24px;gap:14px}
+  .rnav{display:flex !important;flex-direction:row;overflow-x:auto;gap:6px;position:sticky;top:50px;z-index:1;background:var(--bg);margin:0 -12px;padding:8px 12px;scrollbar-width:none}
+  .rnav::-webkit-scrollbar{display:none}
+  .rnav a{white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;background:var(--surface);gap:6px}
+  .rmain{gap:14px}
+  .sec{scroll-margin-top:104px;gap:12px}
+  .sec h3{font-size:18px}
+  .hero{gap:14px}
+  .hero>div:first-child{width:100%;max-width:100%;overflow:hidden;text-align:center}
+  .hero>div:first-child svg{max-width:100%;height:auto}
+  .hero .price{font-size:19px}
+  .kv{grid-template-columns:1fr 1fr;gap:10px 12px}
+  .kv b{font-size:15px}
+  .fintop .seg{max-width:100%;overflow-x:auto}
+  .fintbl{font-size:12px}
+  .fintbl th,.fintbl td{padding:6px 9px}
+}
+
+/* Company logos (sprite in logos.webp; initials when there is no logo or it can't load) */
+.logo{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:7px;background-color:var(--surface-2);color:var(--ink-2);font-weight:800;vertical-align:middle;margin-right:7px;overflow:hidden;line-height:1;letter-spacing:-.2px;background-repeat:no-repeat}
+.logo.img{background-image:url(logos.webp);background-color:transparent;color:transparent}
+:root.nologo .logo.img{background-image:none;background-color:var(--surface-2);color:var(--ink-2)}
+.co{display:flex;align-items:center}
+.co .logo{margin-right:9px}
+.mrow .tk .logo{margin-right:0}
+
+/* Public build: no broker connection, no holdings, no Bursa */
+#btnPx,#btnFd,#prog,#mMY,#tMY,#vHold,#tHold,#addWrap,#addMsg,#dRefetch,#r-fin,.rnav a[data-to="r-fin"],
+label:has(#ix8),label:has(#fUp),label:has(#fFcg),label:has(#cStale),label:has(#cWorkers),.card .tgt{display:none !important}
+.datebar{font-size:12px;color:var(--ink-3);margin:2px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span id="logo" aria-hidden="true"></span><h1>Snowflake Screener</h1></div>
+  <div class="status">
+    <span><span class="dot" id="dotPx"></span>Prices: <b id="stPx">connecting…</b></span>
+    <span><span class="dot" id="dotFd"></span>Fundamentals: <b id="stFd">–</b></span>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" id="btnPx" type="button">Refresh prices</button>
+    <button class="btn primary" id="btnFd" type="button">Load fundamentals</button>
+  </div>
+  <div class="progress" id="prog">
+    <div class="bar"><i id="progBar"></i></div>
+    <span id="progTxt" class="num"></span>
+    <button class="btn" id="btnPause" type="button">Pause</button>
+  </div>
+</header>
+<div class="banner" id="banner"><span id="bannerTxt"></span><button class="btn" id="bannerBtn" type="button" hidden></button></div>
+
+<main>
+  <aside class="rail" id="rail" aria-label="Filters">
+    <div class="rail-head"><h2>Filters</h2><span style="display:flex;gap:14px;align-items:center"><button class="linkbtn" id="btnReset" type="button">Clear all</button><button class="btn primary only-m" id="btnDone" type="button">Show results</button></span></div>
+    <input type="search" class="search" id="fq" placeholder="Search ticker or company" aria-label="Search">
+    <details class="grp" open><summary>Market &amp; sector</summary><div class="body">
+      <div class="checks">
+        <label><input type="checkbox" id="ix1" checked> <span id="ixl1">S&amp;P 500</span></label>
+        <label><input type="checkbox" id="ix2" checked> <span id="ixl2">S&amp;P MidCap 400</span></label>
+        <label><input type="checkbox" id="ix4" checked> <span id="ixl4">Nasdaq-100 (non-S&amp;P)</span></label>
+        <label><input type="checkbox" id="ix8" checked> <span id="ixl8">My added tickers</span></label>
+      </div>
+      <label class="field">Market cap<select id="fMcap"><option value="">Any</option><option value="2e9">≥ $2B</option><option value="1e10">≥ $10B</option><option value="5e10">≥ $50B</option><option value="2e11">≥ $200B</option></select></label>
+      <div class="chips" id="secChips"></div>
+    </div></details>
+    <details class="grp" open><summary>Snowflake</summary><div class="body">
+      <div class="row2">
+        <label class="field">Value<select id="sValue"></select></label>
+        <label class="field">Future<select id="sFuture"></select></label>
+        <label class="field">Past<select id="sPast"></select></label>
+        <label class="field">Health<select id="sHealth"></select></label>
+        <label class="field">Dividend<select id="sDividend"></select></label>
+        <label class="field">Total of 30<input id="sTotal" type="number" min="0" max="30" step="1" placeholder="Any"></label>
+      </div>
+    </div></details>
+    <details class="grp"><summary>Valuation</summary><div class="body">
+      <div class="row2">
+        <label class="field">Below fair value ≥ %<input id="fDisc" type="number" step="5" placeholder="Any"></label>
+        <label class="field">P/E max<input id="fPe" type="number" step="1" min="0" placeholder="Any"></label>
+        <label class="field">P/B max<input id="fPb" type="number" step="0.5" min="0" placeholder="Any"></label>
+        <label class="field">Analyst upside ≥ %<input id="fUp" type="number" step="5" placeholder="Any"></label>
+      </div>
+    </div></details>
+    <details class="grp"><summary>Growth &amp; performance</summary><div class="body">
+      <div class="row2">
+        <label class="field">Fcst EPS growth ≥ %<input id="fFcg" type="number" step="5" placeholder="Any"></label>
+        <label class="field">Revenue growth ≥ %<input id="fRevg" type="number" step="5" placeholder="Any"></label>
+        <label class="field">EPS growth 1y ≥ %<input id="fEpsg" type="number" step="5" placeholder="Any"></label>
+        <label class="field">ROE ≥ %<input id="fRoe" type="number" step="5" placeholder="Any"></label>
+      </div>
+    </div></details>
+    <details class="grp"><summary>Health &amp; dividend</summary><div class="body">
+      <div class="row2">
+        <label class="field">Debt/equity ≤ %<input id="fDe" type="number" step="10" min="0" placeholder="Any"></label>
+        <label class="field">Dividend yield ≥ %<input id="fYld" type="number" step="0.5" min="0" placeholder="Any"></label>
+      </div>
+    </div></details>
+    <details class="grp" open><summary>Shariah</summary><div class="body">
+      <select id="fSh" class="search" style="margin:0;width:100%" aria-label="Shariah screen">
+        <option value="">Any</option>
+        <option value="pass">Passes all checks</option>
+        <option value="passreview">Passes or needs review</option>
+        <option value="nofail">Exclude failures only</option>
+      </select>
+      <p class="hint" id="shHint">AAOIFI-style approximation. Interest income isn't in the data, so confirm with a dedicated Shariah screener before buying.</p>
+    </div></details>
+    <details class="grp"><summary>Model settings</summary><div class="body">
+      <div class="checks"><label><input type="checkbox" id="fHasFd"> Only stocks with filings data</label></div>
+      <div class="row2">
+        <label class="field">Discount rate %<input id="cDisc" type="number" step="0.5" min="4" max="20"></label>
+        <label class="field">Terminal growth %<input id="cTerm" type="number" step="0.25" min="0" max="5"></label>
+        <label class="field">Max stage-1 growth %<input id="cMaxg" type="number" step="1" min="0" max="50"></label>
+        <label class="field">Savings rate %<input id="cRf" type="number" step="0.25" min="0" max="10"></label>
+        <label class="field">Refresh after (days)<input id="cStale" type="number" step="1" min="1" max="90"></label>
+        <label class="field">Parallel fetches<input id="cWorkers" type="number" step="1" min="1" max="4"></label>
+      </div>
+      <p class="hint">Fair value is a 10-year, two-stage free-cash-flow DCF. Stage-1 growth uses revenue growth (analyst forecasts aren't in free data), capped, then fades to terminal growth in years 6–10.</p>
+      <label class="field" id="addWrap">Add tickers (US, comma-separated)
+        <span style="display:flex;gap:6px"><input type="search" id="addTk" placeholder="e.g. NVO, TSM"><button class="btn" id="btnAdd" type="button">Add</button></span></label>
+      <p class="hint" id="addMsg"></p>
+    </div></details>
+  </aside>
+
+  <section class="results" aria-label="Results">
+    <div class="presets" id="presets"></div>
+    <div class="toolbar">
+      <div><h2 id="count">913 companies</h2><div class="sub" id="medians"></div></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button class="btn only-m" id="btnFilters" type="button" aria-controls="rail" aria-expanded="false">Filters</button>
+        <label class="muted" for="sortSel" style="font-size:13px">Sort</label>
+        <select id="sortSel" class="sortsel">
+          <option value="mcap">Market cap</option><option value="total">Snowflake score</option><option value="disc">Discount to fair value</option>
+          <option value="roe">Return on equity</option><option value="yld">Dividend yield</option>
+          <option value="chg">1-day change</option><option value="pe">P/E (low first)</option><option value="s">Ticker A–Z</option>
+        </select>
+        <div class="seg" role="group" aria-label="Market"><button type="button" id="mUS" aria-pressed="true">US</button><button type="button" id="mMY" aria-pressed="false">Bursa</button></div>
+        <div class="seg" role="group" aria-label="View"><button type="button" id="vCards" aria-pressed="true">Cards</button><button type="button" id="vTable" aria-pressed="false">Table</button><button type="button" id="vHold" aria-pressed="false">My holdings</button></div>
+      </div>
+    </div>
+    <div id="out"></div>
+    <div class="pager" id="pager"><button class="btn" id="prev" type="button">Previous</button><span id="pageTxt" class="num"></span><button class="btn" id="next" type="button">Next</button></div>
+    <p class="note" id="srcNote">Data: company statements from SEC EDGAR filings (US filers only), prices from Nasdaq and Yahoo Finance, refreshed once a day after the US close. Analyst targets and EPS forecasts aren't in free data, so the Future score here only uses revenue growth. Index lists from public S&amp;P and Nasdaq constituent lists, November 2026. Scores, fair values and the Shariah screen are this page's own model and not investment advice.</p>
+  </section>
+</main>
+
+<nav class="tabbar" id="tabbar" aria-label="Sections"><button type="button" id="tUS" aria-pressed="false">US<small>Screener</small></button><button type="button" id="tMY" aria-pressed="false">Bursa<small>Malaysia</small></button><button type="button" id="tHold" aria-pressed="false">Holdings<small>Phillip</small></button><button type="button" id="tFilt" aria-pressed="false">Filters<small id="tFiltN">none on</small></button></nav>
+<div class="report" id="drawer" aria-hidden="true" role="dialog" aria-label="Company report"></div>
+<div class="tip" id="tip"></div>
+<script>
+/* ===== Screener engine: pure functions, no DOM. ===== */
+const Engine = (() => {
+  const num = v => { if (v === null || v === undefined || v === "") return null; const n = +v; return Number.isFinite(n) ? n : null; };
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const median = arr => { const a = arr.filter(v => v != null && Number.isFinite(v)).sort((x, y) => x - y); if (!a.length) return null; const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+  const quantile = (arr, q) => { const a = arr.filter(v => v != null && Number.isFinite(v)).sort((x, y) => x - y); if (!a.length) return null; const i = clamp(Math.floor(q * (a.length - 1)), 0, a.length - 1); return a[i]; };
+  const asArr = p => Array.isArray(p) ? p : (p && Array.isArray(p.data) ? p.data : []);
+
+  /* --- Turn raw Webull payloads into a compact document for storage --- */
+  /* One row per period. When Webull returns the same period twice (reported currency + a USD translation), keep the USD row. */
+  function dedupe(rows, keyFn) {
+    const by = new Map();
+    rows.forEach(r => {
+      const k = keyFn(r); if (k == null) return;
+      const prev = by.get(k);
+      if (!prev) { by.set(k, r); return; }
+      const pu = prev.currency === "USD", ru = r.currency === "USD";
+      if (ru && !pu) by.set(k, r);
+      else if (ru === pu && String(r.publish_date || "") > String(prev.publish_date || "")) by.set(k, r);
+    });
+    return [...by.values()];
+  }
+  function normalizeFund(sym, raw) {
+    const doc = { s: sym, t: raw.t || Date.now(), v: 2 };
+    const inc = dedupe(asArr(raw.inc), r => num(r.fiscal_year)).sort((a, b) => num(a.fiscal_year) - num(b.fiscal_year));
+    const cf = dedupe(asArr(raw.cf), r => num(r.fiscal_year)).sort((a, b) => num(a.fiscal_year) - num(b.fiscal_year));
+    const bs = dedupe(asArr(raw.bs), r => r.end_date || null).sort((a, b) => String(b.end_date).localeCompare(String(a.end_date)));
+    const curs = [inc[inc.length - 1], cf[cf.length - 1], bs[0]].filter(Boolean).map(r => r.currency).filter(Boolean);
+    doc.cur = curs.length ? (curs.every(c => c === "USD") ? "USD" : (curs.find(c => c !== "USD") || curs[0])) : undefined;
+    if (inc.length) doc.inc = inc.map(r => ({
+      fy: num(r.fiscal_year),
+      rev: num(r.total_revenue) ?? num(r.revenue),
+      ni: num(r.ni_common_excl_extra) ?? num(r.net_income),
+      eps: num(r.diluted_eps_excl_extra) ?? num(r.diluted_norm_eps) ?? num(r.diluted_eps_incl_extra),
+      dps: num(r.dps) ?? 0,
+    }));
+    if (cf.length) doc.cf = cf.map(r => ({ fy: num(r.fiscal_year), cfo: num(r.cfo), capex: num(r.capex) ?? 0, div: num(r.total_cash_dividends_paid) ?? 0 }));
+    if (bs.length) doc.bs = bs.map(r => ({
+      end: r.end_date, ca: num(r.total_cur_assets), cl: num(r.total_cur_liab), ncl: num(r.total_non_cur_liab),
+      debt: num(r.total_debt) ?? 0, eq: num(r.total_equity) ?? num(r.total_sh_equity),
+      cash: num(r.cash_st_invest) ?? ((num(r.cash) ?? 0) + (num(r.cash_equiv) ?? 0) + (num(r.st_invest) ?? 0)),
+      ta: num(r.total_assets),
+    }));
+    const fc = asArr(raw.fc).map(r => ({ fy: num(r.fiscal_year), fp: num(r.fiscal_period), a: num(r.actual), e: num(r.est), rep: !!r.reported }))
+      .filter(r => r.fy != null).sort((a, b) => a.fy - b.fy || a.fp - b.fp);
+    const next = fc.find(r => !r.rep && r.e != null);
+    if (next) {
+      const prior = fc.find(r => r.rep && r.fy === next.fy - 1 && r.fp === next.fp);
+      doc.fc = { fy: next.fy, fp: next.fp, est: next.e, yago: prior ? prior.a : null };
+    }
+    if (raw.tp && typeof raw.tp === "object" && !Array.isArray(raw.tp)) {
+      const m = num(raw.tp.mean);
+      if (m != null) { doc.tp = { mean: m, low: num(raw.tp.low), high: num(raw.tp.high) }; if (raw.tp.currency) doc.tp.cur = raw.tp.currency; }
+    }
+    if (raw.errs && Object.keys(raw.errs).length) doc.errs = raw.errs;
+    return doc;
+  }
+  /* A stored document needs refetching when it holds no statements, or (older format) repeats a fiscal year. */
+  function needsRefetch(doc) {
+    if (!doc) return true;
+    if (!doc.inc && !doc.bs) return true;
+    if ((doc.v || 1) < 2) {
+      const dup = a => a && new Set(a.map(r => r.fy)).size !== a.length;
+      if (dup(doc.inc) || dup(doc.cf)) return true;
+    }
+    return false;
+  }
+
+  /* --- Two-stage levered FCF DCF --- */
+  function dcf(base, g1, set, shares) {
+    const r = set.discount, gT = set.terminal;
+    if (!(base > 0) || !(shares > 0) || r <= gT) return null;
+    let f = base, pv = 0; const flows = [];
+    for (let y = 1; y <= 10; y++) {
+      const g = y <= 5 ? g1 : g1 + (gT - g1) * (y - 5) / 5;
+      f = f * (1 + g);
+      const d = f / Math.pow(1 + r, y);
+      pv += d; flows.push({ y, g, f, d });
+    }
+    const tv = f * (1 + gT) / (r - gT);
+    const pvTV = tv / Math.pow(1 + r, 10);
+    const equity = pv + pvTV;
+    return { base, g1, flows, pv, tv, pvTV, equity, perShare: equity / shares, tvShare: pvTV / equity };
+  }
+
+  /* --- Shariah (AAOIFI-style approximation) --- */
+  const SH_EXCLUDE = new Set(["Diversified Banks", "Regional Banks", "Consumer Finance", "Mortgage REITs",
+    "Commercial & Residential Mortgage Finance", "Investment Banking & Brokerage", "Asset Management & Custody Banks",
+    "Diversified Financial Services", "Multi-Sector Holdings", "Life & Health Insurance", "Property & Casualty Insurance",
+    "Multi-line Insurance", "Reinsurance", "Insurance Brokers", "Casinos & Gaming", "Brewers", "Distillers & Vintners", "Tobacco"]);
+  const SH_REVIEW = new Set(["Packaged Foods & Meats", "Hotels, Resorts & Cruise Lines", "Restaurants", "Movies & Entertainment",
+    "Broadcasting", "Cable & Satellite", "Aerospace & Defense", "Hotel & Resort REITs", "Food Distributors", "Food Retail",
+    "Transaction & Payment Processing Services", "Financial Exchanges & Data", "Leisure Facilities", "Other Specialized REITs",
+    "Managed Health Care", "Bitcoin Mining", "Firearms Retail"]);
+  function shariah(sub, debt, cash, mcap) {
+    const out = { checks: [] };
+    const biz = SH_EXCLUDE.has(sub) ? "fail" : (SH_REVIEW.has(sub) || sub === "Unclassified") ? "review" : "pass";
+    out.checks.push({ k: "Business activity", st: biz, note: biz === "fail" ? sub + " is a non-permissible core business" : biz === "review" ? sub + ": part of revenue may be non-permissible, check the company" : sub });
+    const dr = (debt != null && mcap > 0) ? debt / mcap : null;
+    const cr = (cash != null && mcap > 0) ? cash / mcap : null;
+    out.debtR = dr; out.cashR = cr;
+    out.checks.push({ k: "Debt / market cap < 30%", st: dr == null ? "na" : dr < 0.30 ? "pass" : "fail", v: dr });
+    out.checks.push({ k: "Cash + short-term investments / market cap < 30%", st: cr == null ? "na" : cr < 0.30 ? "pass" : "fail", v: cr });
+    out.checks.push({ k: "Non-permissible income < 5%", st: "na", note: "Not in SEC filings data. Check the company's interest income." });
+    const sts = out.checks.slice(0, 3).map(c => c.st);
+    out.status = sts.includes("fail") ? "fail" : sts.includes("na") ? "na" : sts.includes("review") ? "review" : "pass";
+    return out;
+  }
+
+  /* --- Base metrics for one stock (needs snapshot; fund optional) --- */
+  function baseMetrics(u, snap, fund, set) {
+    const m = { s: u.s, n: u.n, sec: u.sec, sub: u.sub, ix: u.ix };
+    if (snap) {
+      m.price = num(snap.price) ?? num(snap.close);
+      m.chg = num(snap.change_ratio);
+      m.mcap = num(snap.market_value);
+      m.shares = num(snap.total_shares);
+      m.epsTTM = num(snap.eps_ttm);
+      m.pe = (m.price && m.epsTTM > 0) ? m.price / m.epsTTM : null;
+      if (m.pe != null && (m.pe < 1 || m.pe > 2000)) m.pe = null;
+      m.pb = num(snap.pb_ratio); if (m.pb != null && (m.pb <= 0 || m.pb > 500)) m.pb = null;
+      m.ps = num(snap.ps_ratio);
+      m.yld = num(snap.yield) ?? 0;
+      m.hi52 = num(snap.fifty_two_wk_high); m.lo52 = num(snap.fifty_two_wk_low);
+      if (snap.rating != null) m.rating = num(snap.rating);
+    }
+    m.hasFund = !!(fund && (fund.inc || fund.bs));
+    m.fundAge = fund ? fund.t : null;
+    const pxCur = u.pxCur || "USD"; m.pxCur = pxCur;
+    // a target that came with the price feed (Bursa, from Moomoo's consensus) is fresher than one saved with the statements
+    const T = snap && snap.tp && num(snap.tp.mean) > 0 ? snap.tp : fund && fund.tp;
+    if (T && num(T.mean) != null && m.price) { // analyst targets come in the reporting currency; convert to the price currency or drop
+      const tc = T.cur || (fund && fund.cur) || pxCur, rate = tc === pxCur ? 1 : pxCur === "USD" ? (set.tpFx && set.tpFx[tc]) : null;
+      if (rate > 0) { m.tp = num(T.mean) / rate; m.upside = m.tp / m.price - 1; if (tc !== pxCur) m.tpCur = tc; m.tpSrc = T === (snap && snap.tp) ? "feed" : "saved"; }
+    }
+    if (!fund) { m.sh = u.sc ? scShariah(u.sc, m) : shariah(m.sub, null, null, m.mcap); return m; }
+    m.cur = fund.cur || "USD";
+    const foreign = m.cur !== pxCur;
+    const lastPerYear = a => { const mp = new Map(); (a || []).forEach(r => mp.set(r.fy, r)); return [...mp.values()].sort((x, y) => x.fy - y.fy); };
+    const inc = lastPerYear(fund.inc), cf = lastPerYear(fund.cf), bs = fund.bs || [];
+    const L = inc[inc.length - 1], P = inc[inc.length - 2], F = inc[0];
+    if (L && P) {
+      if (L.rev > 0 && P.rev > 0) m.revG = L.rev / P.rev - 1;
+      if (L.eps != null && P.eps != null && P.eps > 0) m.epsG = L.eps / P.eps - 1;
+      if (L.rev > 0 && P.rev > 0 && L.ni != null && P.ni != null) { m.nm = L.ni / L.rev; m.nmPrev = P.ni / P.rev; }
+    } else if (L && L.rev > 0 && L.ni != null) m.nm = L.ni / L.rev;
+    if (L && F && inc.length >= 3) {
+      const yrs = L.fy - F.fy;
+      if (yrs > 0 && L.eps > 0 && F.eps > 0) m.epsCagr = Math.pow(L.eps / F.eps, 1 / yrs) - 1;
+      if (yrs > 0 && L.rev > 0 && F.rev > 0) m.revCagr = Math.pow(L.rev / F.rev, 1 / yrs) - 1;
+    }
+    const incD = inc.filter(r => r.dps != null); // years with no dividend record (e.g. before listing) are left out
+    if (incD.length) {
+      const d = incD.map(r => r.dps || 0);
+      m.dpsNow = d[d.length - 1]; m.dpsFirst = d[0];
+      m.divCut = d.some((v, i) => i > 0 && v < d[i - 1] * 0.98);
+      m.dpsYears = d.length;
+      if (L && L.eps > 0 && L.dps != null) m.payout = L.dps / L.eps;
+    }
+    let B = bs[0], B1 = bs[Math.min(4, bs.length - 1)];
+    if (B && B.end && (Date.now() - Date.parse(B.end)) > 548 * 86400000) { m.bsNote = "The latest balance sheet in SEC filings is from " + String(B.end).slice(0, 7) + ", so balance-sheet checks are skipped."; B = null; B1 = null; }
+    if (B) {
+      m.ca = B.ca; m.cl = B.cl; m.ncl = B.ncl; m.debt = B.debt; m.eq = B.eq; m.cash = B.cash;
+      m.cr = B.cr != null ? B.cr : (B.ca != null && B.cl > 0 ? B.ca / B.cl : null);
+      if (B.eq > 0) m.de = B.debt / B.eq;
+      if (B1 && B1 !== B && B1.eq > 0) m.dePrev = B1.debt / B1.eq;
+      if (L && L.ni != null && B.eq > 0) m.roe = L.ni / B.eq;
+    }
+    const fcfs = cf.filter(r => r.cfo != null).map(r => r.cfo + (r.capex || 0));
+    const C = cf[cf.length - 1];
+    if (C) {
+      m.ocf = C.cfo; m.fcf = C.cfo != null ? C.cfo + (C.capex || 0) : null;
+      if (m.fcf > 0 && C.div) m.cashPayout = -C.div / m.fcf;
+    }
+    // a year-ago base under a tenth of the estimate (e.g. $0.004 → $1.01) makes the growth rate meaningless
+    if (fund.fc && fund.fc.yago > 0 && fund.fc.est != null && fund.fc.yago >= 0.1 * Math.abs(fund.fc.est)) m.fcG = fund.fc.est / fund.fc.yago - 1;
+
+    // DCF
+    if (m.sec === "Financials") m.dcfNote = "DCF skipped: cash flow models don't fit banks and insurers.";
+    else if (foreign) m.dcfNote = "DCF skipped: statements are reported in " + m.cur + ", price is in USD.";
+    else {
+      const last3 = fcfs.slice(-3);
+      const base = last3.length ? last3.reduce((a, b) => a + b, 0) / last3.length : null;
+      const gs = [m.revCagr, m.fcG].filter(v => v != null && Number.isFinite(v));
+      const g1raw = gs.length ? gs.reduce((a, b) => a + b, 0) / gs.length : 0.03;
+      const g1 = clamp(g1raw, -0.05, set.maxGrowth);
+      if (!fcfs.length) m.dcfNote = "DCF skipped: no cash flow statements available.";
+      else if (!(base > 0)) m.dcfNote = "DCF skipped: average free cash flow over the last 3 years is negative.";
+      else {
+        const d = dcf(base, g1, set, m.shares);
+        if (d) { m.dcf = d; m.fv = d.perShare; if (m.price) m.disc = 1 - m.price / m.fv; }
+        else m.dcfNote = "DCF skipped: missing share count.";
+      }
+    }
+    m.sh = shariah(m.sub, foreign ? null : m.debt, foreign ? null : m.cash, m.mcap);
+    if (u.sc) m.sh = scShariah(u.sc, m);
+    return m;
+  }
+  /* Bursa stocks: the Securities Commission Malaysia publishes the official Shariah list, so its verdict replaces the approximation. */
+  function scShariah(sc, m) {
+    const st = sc.status === "compliant" ? "pass" : sc.status === "non-compliant" ? "fail" : "na";
+    const checks = [{ k: "Securities Commission Malaysia Shariah list", st, note: sc.note || "" }];
+    if (m.mcap > 0 && m.debt != null) checks.push({ k: "Debt / market cap (for reference)", st: "na", v: m.debt / m.mcap });
+    if (m.mcap > 0 && m.cash != null) checks.push({ k: "Cash / market cap (for reference)", st: "na", v: m.cash / m.mcap });
+    return { status: st, checks, sc: true };
+  }
+
+  const pass = (cond) => cond == null ? null : !!cond;
+  function scoreStock(m, ctx, set) {
+    const sec = ctx.sector[m.sec] || {};
+    const has = v => v != null && Number.isFinite(v);
+    const peg = (has(m.pe) && has(m.fcG) && m.fcG > 0) ? m.pe / (m.fcG * 100) : (has(m.pe) && has(m.epsCagr) && m.epsCagr > 0) ? m.pe / (m.epsCagr * 100) : null;
+    m.peg = peg;
+    const V = [
+      { k: "Trading below fair value (DCF)", r: has(m.fv) && has(m.price) ? pass(m.price < m.fv) : null },
+      { k: "Trading 20%+ below fair value", r: has(m.fv) && has(m.price) ? pass(m.price < 0.8 * m.fv) : null },
+      { k: "P/E below " + (ctx.mLbl || "market median") + fx(ctx.mPE, "x"), r: has(m.pe) && has(ctx.mPE) ? pass(m.pe < ctx.mPE) : null },
+      { k: "P/E below " + (ctx.sLbl || "sector median") + fx(sec.pe, "x"), r: has(m.pe) && has(sec.pe) ? pass(m.pe < sec.pe) : null },
+      { k: "PEG ratio between 0 and 1", r: has(peg) ? pass(peg > 0 && peg < 1) : null },
+      { k: "P/B below sector median" + fx(sec.pb, "x"), r: has(m.pb) && has(sec.pb) ? pass(m.pb < sec.pb) : null },
+    ];
+    const Fu = [
+      { k: "Forecast EPS growth above savings rate (" + pc(set.rf) + ")", r: has(m.fcG) ? pass(m.fcG > set.rf) : null },
+      { k: "Forecast EPS growth above market median" + fp(ctx.mFcG), r: has(m.fcG) && has(ctx.mFcG) ? pass(m.fcG > ctx.mFcG) : null },
+      { k: "Forecast EPS growth above 20%", r: has(m.fcG) ? pass(m.fcG > 0.2) : null },
+      { k: "Revenue growth above market median" + fp(ctx.mRevG), r: has(m.revG) && has(ctx.mRevG) ? pass(m.revG > ctx.mRevG) : null },
+      { k: "Analyst target above price", r: has(m.upside) ? pass(m.upside > 0) : null },
+      { k: "Analyst target 15%+ above price", r: has(m.upside) ? pass(m.upside > 0.15) : null },
+    ];
+    const Pa = [
+      { k: "EPS grew last year", r: has(m.epsG) ? pass(m.epsG > 0) : null },
+      { k: "Last year's EPS growth beat the multi-year average", r: has(m.epsG) && has(m.epsCagr) ? pass(m.epsG > m.epsCagr) : null },
+      { k: "Multi-year EPS growth positive", r: has(m.epsCagr) ? pass(m.epsCagr > 0) : null },
+      { k: "EPS growth beat sector median" + fp(sec.epsG), r: has(m.epsG) && has(sec.epsG) ? pass(m.epsG > sec.epsG) : null },
+      { k: "Return on equity above 20%", r: has(m.roe) ? pass(m.roe > 0.2) : null },
+      { k: "Net margin improved on prior year", r: has(m.nm) && has(m.nmPrev) ? pass(m.nm > m.nmPrev) : null },
+    ];
+    const H = [
+      { k: "Current assets cover current liabilities", r: has(m.ca) && has(m.cl) ? pass(m.ca > m.cl) : has(m.cr) ? pass(m.cr > 1) : null },
+      { k: "Current assets cover long-term liabilities", r: has(m.ca) && has(m.ncl) ? pass(m.ca > m.ncl) : null },
+      { k: "Debt/equity below 40%", r: has(m.de) ? pass(m.de < 0.4) : (m.eq != null && m.eq <= 0 ? false : null) },
+      { k: "Debt/equity lower than a year ago", r: has(m.de) && has(m.dePrev) ? pass(m.de <= m.dePrev) : null },
+      { k: "Operating cash flow covers 20%+ of debt", r: has(m.ocf) && has(m.debt) ? pass(m.debt === 0 || m.ocf / m.debt > 0.2) : null },
+      { k: "More cash than debt", r: has(m.cash) && has(m.debt) ? pass(m.cash >= m.debt) : null },
+    ];
+    const pays = m.yld > 0 || m.dpsNow > 0;
+    const D = [
+      { k: "Pays a dividend", r: pass(pays) },
+      { k: "Yield above bottom 25% of payers" + fp(ctx.yLo), r: pays ? (has(ctx.yLo) ? pass(m.yld > ctx.yLo) : null) : false },
+      { k: "Yield in top 25% of payers" + fp(ctx.yHi), r: pays ? (has(ctx.yHi) ? pass(m.yld >= ctx.yHi) : null) : false },
+      { k: "Earnings cover the dividend (payout < 90%)", r: pays ? (has(m.payout) ? pass(m.payout < 0.9) : null) : false },
+      { k: "Free cash flow covers the dividend (< 90%)", r: pays ? (has(m.cashPayout) ? pass(m.cashPayout < 0.9) : null) : false },
+      { k: "Dividend grew and was never cut (" + (m.dpsYears || 0) + " yrs)", r: pays ? (m.dpsYears >= 3 ? pass(!m.divCut && m.dpsNow > m.dpsFirst) : null) : false },
+    ];
+    const sc = arr => arr.filter(c => c.r === true).length;
+    m.checks = { value: V, future: Fu, past: Pa, health: H, dividend: D };
+    m.score = { value: sc(V), future: sc(Fu), past: sc(Pa), health: sc(H), dividend: sc(D) };
+    m.total = m.score.value + m.score.future + m.score.past + m.score.health + m.score.dividend;
+    return m;
+  }
+  function fx(v, unit) { return v == null ? "" : " (" + v.toFixed(1) + unit + ")"; }
+  function pc(v) { return (v * 100).toFixed(1) + "%"; }
+  function fp(v) { return v == null ? "" : " (" + pc(v) + ")"; }
+
+  /* --- Whole universe --- */
+  function computeAll(universe, snaps, funds, set) {
+    const rows = universe.map(u => baseMetrics(u, snaps[u.s], funds[u.s], set));
+    const priced = rows.filter(r => r.price);
+    const ctx = { sector: {} };
+    ctx.mPE = median(priced.map(r => r.pe));
+    ctx.mFcG = median(rows.map(r => r.fcG));
+    ctx.mRevG = median(rows.map(r => r.revG));
+    const payers = priced.map(r => r.yld).filter(y => y > 0);
+    ctx.yLo = quantile(payers, 0.25) ?? 0; ctx.yHi = quantile(payers, 0.75) ?? 0;
+    const bySec = {};
+    rows.forEach(r => (bySec[r.sec] = bySec[r.sec] || []).push(r));
+    for (const [s, list] of Object.entries(bySec)) ctx.sector[s] = { pe: median(list.map(r => r.pe)), pb: median(list.map(r => r.pb)), epsG: median(list.map(r => r.epsG)) };
+    rows.forEach(r => scoreStock(r, ctx, set));
+    return { rows, ctx };
+  }
+
+  return { num, dedupe, normalizeFund, needsRefetch, computeAll, baseMetrics, scoreStock, dcf, shariah, median };
+})();
+
+
+</script>
+<script>
+const RAW = {"secs":["Communication Services","Consumer Discretionary","Consumer Staples","Energy","Financials","Health Care","Industrials","Information Technology","Materials","Real Estate","Utilities"],"subs":["Advertising","Aerospace & Defense","Agricultural & Farm Machinery","Agricultural Products & Services","Air Freight & Logistics","Aluminum","Apparel Retail","Apparel, Accessories & Luxury Goods","Application Software","Asset Management & Custody Banks","Automobile Manufacturers","Automotive Parts & Equipment","Automotive Retail","Biotechnology","Broadcasting","Broadline Retail","Building Products","Cable & Satellite","Cargo Ground Transportation","Casinos & Gaming","Commercial & Residential Mortgage Finance","Commodity Chemicals","Communications Equipment","Computer & Electronics Retail","Construction & Engineering","Construction Machinery & Heavy Transportation Equipment","Construction Materials","Consumer Electronics","Consumer Finance","Consumer Staples Merchandise Retail","Copper","Data Center REITs","Data Processing & Outsourced Services","Distillers & Vintners","Distributors","Diversified Banks","Diversified Chemicals","Diversified Financial Services","Diversified Metals & Mining","Diversified REITs","Diversified Support Services","Education Services","Electric Utilities","Electrical Components & Equipment","Electronic Components","Electronic Equipment & Instruments","Electronic Manufacturing Services","Environmental & Facilities Services","Fertilizers & Agricultural Chemicals","Financial Exchanges & Data","Food Distributors","Food Retail","Footwear","Gas Utilities","Gold","Health Care Distributors","Health Care Equipment","Health Care Facilities","Health Care REITs","Health Care Services","Health Care Supplies","Health Care Technology","Heavy Electrical Equipment","Home Furnishings","Home Improvement Retail","Homebuilding","Homefurnishing Retail","Hotel & Resort REITs","Hotels, Resorts & Cruise Lines","Household Appliances","Household Products","Human Resource & Employment Services","IT Consulting & Other Services","Independent Power Producers & Energy Traders","Industrial Conglomerates","Industrial Gases","Industrial Machinery & Supplies & Components","Industrial REITs","Insurance Brokers","Integrated Oil & Gas","Integrated Telecommunication Services","Interactive Home Entertainment","Interactive Media & Services","Internet Services & Infrastructure","Investment Banking & Brokerage","Leisure Facilities","Leisure Products","Life & Health Insurance","Life Sciences Tools & Services","Managed Health Care","Marine Transportation","Metal, Glass & Plastic Containers","Mortgage REITs","Motorcycle Manufacturers","Movies & Entertainment","Multi-Family Residential REITs","Multi-Sector Holdings","Multi-Utilities","Multi-line Insurance","Office REITs","Office Services & Supplies","Oil & Gas Drilling","Oil & Gas Equipment & Services","Oil & Gas Exploration & Production","Oil & Gas Refining & Marketing","Oil & Gas Storage & Transportation","Other Specialized REITs","Other Specialty Retail","Packaged Foods & Meats","Paper & Plastic Packaging Products & Materials","Passenger Airlines","Passenger Ground Transportation","Personal Care Products","Pharmaceuticals","Property & Casualty Insurance","Publishing","Rail Transportation","Real Estate Services","Regional Banks","Reinsurance","Renewable Electricity","Research & Consulting Services","Restaurants","Retail REITs","Security & Alarm Services","Self-Storage REITs","Semiconductor Materials & Equipment","Semiconductors","Silver","Single-Family Residential REITs","Soft Drinks & Non-alcoholic Beverages","Specialized Consumer Services","Specialty Chemicals","Steel","Systems Software","Technology Distributors","Technology Hardware, Storage & Peripherals","Telecom Tower REITs","Timber REITs","Tobacco","Trading Companies & Distributors","Transaction & Payment Processing Services","Water Utilities","Wireless Telecommunication Services"],"u":[["A","Agilent Technologies",5,88,1],["AA","",8,5,2],["AAL","",6,110,2],["AAON","",6,16,2],["AAPL","Apple Inc.",7,136,1],["ABBV","AbbVie",5,13,1],["ABNB","Airbnb",1,68,1],["ABT","Abbott Laboratories",5,56,1],["ACGL","Arch Capital Group",4,114,1],["ACI","",2,51,2],["ACM","",6,24,2],["ACN","Accenture",7,72,1],["ADBE","Adobe Inc.",7,8,1],["ADC","",9,123,2],["ADI","Analog Devices",7,127,1],["ADM","Archer Daniels Midland",2,3,1],["ADP","Automatic Data Processing",6,71,1],["ADSK","Autodesk",7,8,1],["AEE","Ameren",10,97,1],["AEIS","",7,126,2],["AEP","American Electric Power",10,42,1],["AES","AES Corporation",10,73,1],["AFG","",4,98,2],["AFL","Aflac",4,87,1],["AGCO","",6,2,2],["AGNC","",4,92,2],["AHR","",9,58,2],["AIG","American International Group",4,98,1],["AIT","",6,140,2],["AIZ","Assurant",4,98,1],["AJG","Arthur J. Gallagher & Co.",4,78,1],["AKAM","Akamai Technologies",7,83,1],["ALB","Albemarle Corporation",8,132,1],["ALGM","",7,127,2],["ALGN","Align Technology",5,60,1],["ALK","",6,110,2],["ALL","Allstate",4,114,1],["ALLE","Allegion",6,16,1],["ALLY","",4,28,2],["ALSN","",6,25,2],["ALV","",1,11,2],["AM","",3,105,2],["AMAT","Applied Materials",7,126,1],["AMCR","Amcor",8,109,1],["AMD","Advanced Micro Devices",7,127,1],["AME","Ametek",6,43,1],["AMG","",4,9,2],["AMGN","Amgen",5,13,1],["AMH","",9,129,2],["AMKR","",7,127,2],["AMP","Ameriprise Financial",4,9,1],["AMT","American Tower",9,137,1],["AMZN","Amazon",1,15,1],["AN","",1,12,2],["ANET","Arista Networks",7,22,1],["ANF","",1,6,2],["AON","Aon plc",4,78,1],["AOS","A. O. Smith",6,16,1],["APA","APA Corporation",3,103,1],["APD","Air Products",8,75,1],["APG","",6,24,2],["APH","Amphenol",7,44,1],["APO","Apollo Global Management",4,9,1],["APP","AppLovin",0,0,1],["APPF","",7,8,2],["APTV","Aptiv",1,11,1],["AR","",3,103,2],["ARE","Alexandria Real Estate Equities",9,99,1],["ARES","Ares Management",4,9,1],["ARM","Arm Holdings",7,127,4],["ARMK","",1,34,2],["ARW","",7,135,2],["ARWR","",5,13,2],["ASB","",4,118,2],["ASH","",8,36,2],["ASML","ASML Holding",7,126,4],["ATI","",6,1,2],["ATO","Atmos Energy",10,53,1],["ATR","",8,91,2],["AVAV","",6,1,2],["AVGO","Broadcom",7,127,1],["AVNT","",8,132,2],["AVT","",7,135,2],["AVTR","",5,88,2],["AVY","Avery Dennison",8,109,1],["AWK","American Water Works",10,142,1],["AXON","Axon Enterprise",6,1,1],["AXP","American Express",4,28,1],["AXTA","",8,132,2],["AYI","",6,43,2],["AZN","AstraZeneca",5,113,4],["AZO","AutoZone",1,12,1],["BA","Boeing",6,1,1],["BAC","Bank of America",4,35,1],["BAH","",6,121,2],["BALL","Ball Corporation",8,91,1],["BAX","Baxter International",5,56,1],["BBWI","",1,107,2],["BBY","Best Buy",1,23,1],["BC","",1,86,2],["BCO","",6,124,2],["BDC","",7,44,2],["BDX","Becton Dickinson",5,56,1],["BE","Bloom Energy",6,43,1],["BEN","Franklin Resources",4,9,1],["BF.B","Brown\u2013Forman",2,33,1],["BG","Bunge Global",2,3,1],["BHF","",4,87,2],["BIIB","Biogen",5,13,1],["BILL","",7,8,2],["BIO","",5,88,2],["BJ","",2,29,2],["BKH","",10,97,2],["BKNG","Booking Holdings",1,68,1],["BKR","Baker Hughes",3,102,1],["BLK","BlackRock",4,9,1],["BMRN","",5,13,2],["BMY","Bristol Myers Squibb",5,113,1],["BNY","BNY Mellon",4,9,1],["BR","Broadridge Financial Solutions",6,32,1],["BRK.B","Berkshire Hathaway",4,96,1],["BRKR","",5,56,2],["BRO","Brown & Brown",4,78,1],["BROS","",1,122,2],["BRX","",9,123,2],["BSX","Boston Scientific",5,56,1],["BSY","",7,8,2],["BTSG","",5,59,2],["BURL","",1,6,2],["BWA","",1,11,2],["BWXT","",6,1,2],["BX","Blackstone Inc.",4,9,1],["BXP","BXP, Inc.",9,99,1],["BYD","",1,19,2],["C","Citigroup",4,35,1],["CACI","",6,40,2],["CAH","Cardinal Health",5,55,1],["CAR","",6,111,2],["CARR","Carrier Global",6,16,1],["CART","",2,51,2],["CASY","Casey's",2,51,1],["CAT","Caterpillar Inc.",6,25,1],["CAVA","",1,122,2],["CB","Chubb Limited",4,114,1],["CBOE","Cboe Global Markets",4,49,1],["CBRE","CBRE Group",9,117,1],["CBSH","",4,118,2],["CBT","",8,36,2],["CCEP","Coca-Cola Europacific Partners",2,130,4],["CCI","Crown Castle",9,137,1],["CCK","",8,109,2],["CCL","Carnival Corporation",1,68,1],["CDE","",8,54,2],["CDNS","Cadence Design Systems",7,8,1],["CDP","",9,99,2],["CDW","CDW Corporation",7,135,1],["CEG","Constellation Energy",10,42,1],["CELH","",2,130,2],["CF","CF Industries",8,48,1],["CFG","Citizens Financial Group",4,118,1],["CFR","",4,118,2],["CG","",4,9,2],["CGNX","",7,45,2],["CHD","Church & Dwight",2,70,1],["CHDN","",1,19,2],["CHE","",5,59,2],["CHH","",1,68,2],["CHRD","",3,103,2],["CHRW","C.H. Robinson",6,4,1],["CHTR","Charter Communications",0,17,1],["CHWY","",1,107,2],["CI","Cigna",5,59,1],["CIEN","Ciena",7,22,1],["CINF","Cincinnati Financial",4,114,1],["CL","Colgate-Palmolive",2,70,1],["CLF","",8,133,2],["CLH","",6,47,2],["CLX","Clorox",2,70,1],["CMC","",8,133,2],["CMCSA","Comcast",0,17,1],["CME","CME Group",4,49,1],["CMG","Chipotle Mexican Grill",1,122,1],["CMI","Cummins",6,25,1],["CMS","CMS Energy",10,97,1],["CNC","Centene Corporation",5,89,1],["CNH","",6,2,2],["CNM","",6,140,2],["CNO","",4,87,2],["CNP","CenterPoint Energy",10,97,1],["CNX","",3,103,2],["COF","Capital One",4,28,1],["COHR","Coherent Corp.",7,44,1],["COIN","Coinbase",4,49,1],["COKE","",2,130,2],["COLB","",4,118,2],["COLM","",1,7,2],["COO","Cooper Companies (The)",5,60,1],["COP","ConocoPhillips",3,103,1],["COR","Cencora",5,55,1],["CORT","",5,113,2],["COST","Costco",2,29,1],["CPAY","Corpay",4,141,1],["CPRT","Copart",6,40,1],["CPT","Camden Property Trust",9,95,1],["CR","",6,76,2],["CRBG","",4,9,2],["CRH","CRH plc",8,26,1],["CRL","Charles River Laboratories",5,88,1],["CRM","Salesforce",7,8,1],["CROX","",1,52,2],["CRS","",6,76,2],["CRUS","",7,127,2],["CRWD","CrowdStrike",7,134,1],["CSCO","Cisco",7,22,1],["CSGP","CoStar Group",9,117,1],["CSL","",6,74,2],["CSX","CSX Corporation",6,116,1],["CTAS","Cintas",6,40,1],["CTRE","",9,58,2],["CTSH","Cognizant",7,72,1],["CTVA","",8,48,2],["CUBE","",9,77,2],["CUZ","",9,99,2],["CVLT","",7,134,2],["CVNA","Carvana",1,12,1],["CVS","CVS Health",5,59,1],["CVX","Chevron Corporation",3,79,1],["CW","",6,1,2],["CXT","",7,45,2],["CYTK","",5,13,2],["D","Dominion Energy",10,97,1],["DAL","Delta Air Lines",6,110,1],["DAR","",2,3,2],["DASH","DoorDash",1,131,1],["DBX","",7,8,2],["DCI","",6,76,2],["DD","DuPont",6,74,1],["DDOG","Datadog",7,8,1],["DE","Deere & Company",6,2,1],["DECK","Deckers Brands",1,52,1],["DELL","Dell Technologies",7,136,1],["DG","Dollar General",2,29,1],["DGX","Quest Diagnostics",5,59,1],["DHI","D. R. Horton",1,65,1],["DHR","Danaher Corporation",5,88,1],["DINO","",3,104,2],["DIS","Walt Disney Company (The)",0,94,1],["DKS","",1,107,2],["DLB","",7,8,2],["DLR","Digital Realty",9,31,1],["DLTR","Dollar Tree",2,29,1],["DOC","Healthpeak Properties",9,58,1],["DOCN","",7,83,2],["DOCS","",5,61,2],["DOCU","",7,8,2],["DOV","Dover Corporation",6,76,1],["DOW","Dow Inc.",8,21,1],["DPZ","Domino's",1,122,1],["DRI","Darden Restaurants",1,122,1],["DT","",7,8,2],["DTE","DTE Energy",10,97,1],["DTM","",3,105,2],["DUK","Duke Energy",10,42,1],["DUOL","",1,41,2],["DVA","DaVita",5,59,1],["DVN","Devon Energy",3,103,1],["DXCM","Dexcom",5,56,1],["DY","",6,24,2],["EAT","",1,122,2],["EBAY","eBay Inc.",1,15,1],["ECHO","EchoStar",0,143,1],["ECL","Ecolab",8,132,1],["ED","Consolidated Edison",10,97,1],["EEFT","",4,141,2],["EFX","Equifax",6,121,1],["EG","Everest Group",4,119,1],["EGP","",9,77,2],["EHC","",5,57,2],["EIX","Edison International",10,42,1],["EL","Est\u00e9e Lauder Companies (The)",2,112,1],["ELAN","",5,113,2],["ELF","",2,112,2],["ELS","",9,129,2],["ELV","Elevance Health",5,89,1],["EME","Emcor",6,24,1],["EMR","Emerson Electric",6,43,1],["ENS","",6,43,2],["ENSG","",5,57,2],["ENTG","",7,126,2],["EOG","EOG Resources",3,103,1],["EPR","",9,106,2],["EQH","",4,37,2],["EQIX","Equinix",9,31,1],["EQT","EQT Corporation",3,103,1],["ERIE","Erie Indemnity",4,78,1],["ES","Eversource Energy",10,42,1],["ESAB","",6,76,2],["ESNT","",4,20,2],["ESS","Essex Property Trust",9,95,1],["ETN","Eaton Corporation",6,43,1],["ETR","Entergy",10,42,1],["EVR","",4,84,2],["EVRG","Evergy",10,42,1],["EW","Edwards Lifesciences",5,56,1],["EWBC","",4,118,2],["EXC","Exelon",10,42,1],["EXE","Expand Energy",3,103,1],["EXEL","",5,13,2],["EXLS","",6,32,2],["EXP","",8,26,2],["EXPD","Expeditors International",6,4,1],["EXPE","Expedia Group",1,68,1],["EXPO","",6,121,2],["EXR","Extra Space Storage",9,125,1],["F","Ford Motor Company",1,10,1],["FAF","",4,114,2],["FANG","Diamondback Energy",3,103,1],["FAST","Fastenal",6,140,1],["FBIN","",6,16,2],["FCFS","",4,28,2],["FCN","",6,121,2],["FCX","Freeport-McMoRan",8,30,1],["FDS","FactSet",4,49,1],["FDX","FedEx",6,4,1],["FDXF","FedEx Freight",6,18,1],["FE","FirstEnergy",10,42,1],["FER","Ferrovial",6,24,4],["FERG","Ferguson Enterprises",6,140,1],["FFIN","",4,118,2],["FFIV","F5, Inc.",7,22,1],["FHI","",4,9,2],["FHN","",4,118,2],["FICO","Fair Isaac",7,8,1],["FIS","Fidelity National Information Services",4,141,1],["FISV","Fiserv",4,141,1],["FITB","Fifth Third Bancorp",4,118,1],["FIVE","",1,107,2],["FIX","Comfort Systems USA",6,24,1],["FLEX","Flex Ltd.",7,46,1],["FLG","",4,118,2],["FLR","",6,24,2],["FLS","",6,76,2],["FN","",7,46,2],["FNB","",4,118,2],["FND","",1,64,2],["FNF","",4,114,2],["FORM","",7,126,2],["FOUR","",4,141,2],["FOX","Fox Corporation (Class B)",0,14,1],["FOXA","Fox Corporation (Class A)",0,14,1],["FR","",9,77,2],["FRT","Federal Realty Investment Trust",9,123,1],["FSLR","First Solar",7,127,1],["FTI","",3,102,2],["FTNT","Fortinet",7,134,1],["FTV","Fortive",6,76,1],["G","",6,32,2],["GAP","",1,6,2],["GATX","",6,25,2],["GBCI","",4,118,2],["GD","General Dynamics",6,1,1],["GDDY","GoDaddy",7,83,1],["GE","GE Aerospace",6,1,1],["GEF","",8,91,2],["GEHC","GE HealthCare",5,56,1],["GEN","Gen Digital",7,134,1],["GEV","GE Vernova",6,62,1],["GFS","GlobalFoundries",7,127,4],["GGG","",6,76,2],["GHC","",1,41,2],["GILD","Gilead Sciences",5,13,1],["GIS","General Mills",2,108,1],["GL","Globe Life",4,87,1],["GLPI","",9,106,2],["GLW","Corning Inc.",7,44,1],["GM","General Motors",1,10,1],["GME","",1,23,2],["GMED","",5,56,2],["GNRC","Generac",6,62,1],["GNTX","",1,11,2],["GOOG","Alphabet Inc. (Class C)",0,82,1],["GOOGL","Alphabet Inc. (Class A)",0,82,1],["GPC","Genuine Parts Company",1,34,1],["GPK","",8,109,2],["GPN","Global Payments",4,141,1],["GRMN","Garmin",1,27,1],["GS","Goldman Sachs",4,84,1],["GWRE","",7,8,2],["GWW","W. W. Grainger",6,76,1],["GXO","",6,4,2],["H","",1,68,2],["HAE","",5,60,2],["HAL","Halliburton",3,102,1],["HALO","",5,13,2],["HAS","Hasbro",1,86,1],["HBAN","Huntington Bancshares",4,118,1],["HCA","HCA Healthcare",5,57,1],["HD","Home Depot (The)",1,64,1],["HGV","",1,68,2],["HIG","Hartford (The)",4,114,1],["HII","Huntington Ingalls Industries",6,1,1],["HIMS","",5,59,2],["HL","",8,128,2],["HLI","",4,84,2],["HLNE","",4,9,2],["HLT","Hilton Worldwide",1,68,1],["HOG","",1,93,2],["HOMB","",4,118,2],["HON","Honeywell Technologies",6,74,1],["HONA","Honeywell Aerospace",6,1,1],["HOOD","Robinhood Markets",4,84,1],["HPE","Hewlett Packard Enterprise",7,136,1],["HPQ","HP Inc.",7,136,1],["HQY","",5,89,2],["HR","",9,58,2],["HRB","",1,131,2],["HRL","Hormel Foods",2,108,1],["HSIC","Henry Schein",5,55,1],["HST","Host Hotels & Resorts",9,67,1],["HSY","Hershey Company (The)",2,108,1],["HUBB","Hubbell Incorporated",6,76,1],["HUBS","",7,8,2],["HUM","Humana",5,89,1],["HWC","",4,118,2],["HWM","Howmet Aerospace",6,1,1],["HXL","",6,1,2],["IBKR","Interactive Brokers",4,84,1],["IBM","IBM",7,72,1],["IBOC","",4,118,2],["ICE","Intercontinental Exchange",4,49,1],["IDA","",10,42,2],["IDCC","",7,22,2],["IDXX","Idexx Laboratories",5,56,1],["IESC","",6,24,2],["IEX","IDEX Corporation",6,76,1],["IFF","International Flavors & Fragrances",8,132,1],["ILMN","Illumina, Inc.",5,88,1],["INCY","Incyte",5,13,1],["INGR","",2,3,2],["INTC","Intel",7,127,1],["INTU","Intuit",7,8,1],["INVH","Invitation Homes",9,129,1],["IP","International Paper",8,109,1],["IPGP","",7,46,2],["IQV","IQVIA",5,88,1],["IR","Ingersoll Rand",6,76,1],["IRM","Iron Mountain",9,106,1],["IRT","",9,95,2],["ISRG","Intuitive Surgical",5,56,1],["IT","Gartner",7,72,1],["ITT","",6,76,2],["ITW","Illinois Tool Works",6,76,1],["IVZ","Invesco",4,9,1],["J","Jacobs Solutions",6,24,1],["JAZZ","",5,113,2],["JBHT","J.B. Hunt",6,18,1],["JBL","Jabil",7,46,1],["JCI","Johnson Controls",6,16,1],["JEF","",4,96,2],["JKHY","Jack Henry & Associates",4,141,1],["JLL","",9,117,2],["JNJ","Johnson & Johnson",5,113,1],["JPM","JPMorgan Chase",4,35,1],["KBH","",1,65,2],["KBR","",6,40,2],["KD","",7,72,2],["KDP","Keurig Dr Pepper",2,130,1],["KEX","",6,90,2],["KEY","KeyCorp",4,118,1],["KEYS","Keysight Technologies",7,45,1],["KHC","Kraft Heinz",2,108,1],["KIM","Kimco Realty",9,123,1],["KKR","KKR & Co.",4,9,1],["KLAC","KLA Corporation",7,126,1],["KMB","Kimberly-Clark",2,70,1],["KMI","Kinder Morgan",3,105,1],["KNF","",8,26,2],["KNSL","",4,114,2],["KNX","",6,18,2],["KO","Coca-Cola Company (The)",2,130,1],["KR","Kroger",2,51,1],["KRC","",9,99,2],["KRG","",9,123,2],["KRYS","",5,13,2],["KTOS","",6,1,2],["L","Loews Corporation",4,98,1],["LAD","",1,12,2],["LAMR","",9,106,2],["LDOS","Leidos",6,40,1],["LEA","",1,11,2],["LECO","",6,76,2],["LEN","Lennar",1,65,1],["LFUS","",7,44,2],["LH","Labcorp",5,59,1],["LHX","L3Harris",6,1,1],["LII","Lennox International",6,16,1],["LIN","Linde plc",8,75,1],["LITE","Lumentum",7,22,1],["LIVN","",5,56,2],["LLY","Lilly (Eli)",5,113,1],["LMT","Lockheed Martin",6,1,1],["LNT","Alliant Energy",10,42,1],["LNTH","",5,60,2],["LOPE","",1,41,2],["LOW","Lowe's",1,64,1],["LPX","",6,16,2],["LRCX","Lam Research",7,126,1],["LSCC","",7,127,2],["LSTR","",6,18,2],["LULU","Lululemon Athletica",1,7,1],["LUV","Southwest Airlines",6,110,1],["LVS","Las Vegas Sands",1,19,1],["LYB","LyondellBasell",8,132,1],["LYV","Live Nation Entertainment",0,94,1],["M","",1,15,2],["MA","Mastercard",4,141,1],["MAA","Mid-America Apartment Communities",9,95,1],["MANH","",7,8,2],["MAR","Marriott International",1,68,1],["MAS","Masco",6,16,1],["MAT","",1,86,2],["MCD","McDonald's",1,122,1],["MCHP","Microchip Technology",7,127,1],["MCK","McKesson",5,55,1],["MCO","Moody's Corporation",4,49,1],["MDLZ","Mondelez International",2,108,1],["MDT","Medtronic",5,56,1],["MEDP","",5,88,2],["MELI","MercadoLibre",1,15,4],["MET","MetLife",4,87,1],["META","Meta Platforms",0,82,1],["MGM","MGM Resorts",1,19,1],["MIDD","",6,76,2],["MKC","McCormick & Company",2,108,1],["MKSI","",7,126,2],["MLI","",6,76,2],["MLM","Martin Marietta Materials",8,26,1],["MMM","3M",6,74,1],["MMS","",6,32,2],["MNST","Monster Beverage",2,130,1],["MO","Altria",2,139,1],["MOG.A","",6,1,2],["MOH","",5,89,2],["MORN","",4,49,2],["MOS","Mosaic Company (The)",8,48,1],["MP","",8,38,2],["MPC","Marathon Petroleum",3,104,1],["MPWR","Monolithic Power Systems",7,127,1],["MRK","Merck & Co.",5,113,1],["MRNA","Moderna",5,13,1],["MRSH","Marsh McLennan",4,78,1],["MRVL","Marvell Technology",7,127,5],["MS","Morgan Stanley",4,84,1],["MSA","",6,100,2],["MSCI","MSCI",4,49,1],["MSFT","Microsoft",7,134,1],["MSI","Motorola Solutions",7,22,1],["MSM","",6,140,2],["MSTR","Strategy Inc",7,8,4],["MTB","M&T Bank",4,118,1],["MTD","Mettler Toledo",5,88,1],["MTDR","",3,103,2],["MTG","",4,119,2],["MTN","",1,68,2],["MTSI","",7,127,2],["MTZ","",6,24,2],["MU","Micron Technology",7,127,1],["MUR","",3,103,2],["MUSA","",1,12,2],["MZTI","",2,108,2],["NBIX","",5,13,2],["NCLH","Norwegian Cruise Line Holdings",1,68,1],["NDAQ","Nasdaq, Inc.",4,49,1],["NDSN","Nordson Corporation",6,76,1],["NEE","NextEra Energy",10,97,1],["NEM","Newmont",8,54,1],["NEU","",8,132,2],["NFG","",10,53,2],["NFLX","Netflix",0,94,1],["NI","NiSource",10,97,1],["NJR","",10,53,2],["NKE","Nike, Inc.",1,7,1],["NLY","",4,92,2],["NNN","",9,123,2],["NOC","Northrop Grumman",6,1,1],["NOV","",3,102,2],["NOVT","",7,45,2],["NOW","ServiceNow",7,134,1],["NRG","NRG Energy",10,73,1],["NSC","Norfolk Southern",6,116,1],["NTAP","NetApp",7,136,1],["NTNX","",7,134,2],["NTRS","Northern Trust",4,9,1],["NUE","Nucor",8,133,1],["NVDA","Nvidia",7,127,1],["NVR","NVR, Inc.",1,65,1],["NVST","",5,60,2],["NVT","",6,43,2],["NWE","",10,97,2],["NWS","News Corp (Class B)",0,115,1],["NWSA","News Corp (Class A)",0,115,1],["NXPI","NXP Semiconductors",7,127,1],["NXST","",0,14,2],["NXT","",6,43,2],["NYT","",0,115,2],["O","Realty Income",9,123,1],["OC","",6,16,2],["ODFL","Old Dominion",6,18,1],["OGE","",10,97,2],["OGS","",10,53,2],["OHI","",9,58,2],["OKE","Oneok",3,105,1],["OKTA","Okta, Inc.",7,8,3],["OLED","",7,127,2],["OLLI","",1,15,2],["OMC","Omnicom Group",0,0,1],["ON","ON Semiconductor",7,127,1],["ONB","",4,118,2],["ONTO","",7,126,2],["OPCH","",5,57,2],["ORA","",10,120,2],["ORCL","Oracle Corporation",7,8,1],["ORI","",4,114,2],["ORLY","O'Reilly Automotive",1,12,1],["OSK","",6,25,2],["OTIS","Otis Worldwide",6,76,1],["OVV","",3,103,2],["OXY","Occidental Petroleum",3,103,1],["OZK","",4,118,2],["P","Everpure",7,136,1],["PAG","",1,12,2],["PANW","Palo Alto Networks",7,134,1],["PATH","",7,134,2],["PAYX","Paychex",6,71,1],["PB","",4,118,2],["PBF","",3,104,2],["PCAR","Paccar",6,25,1],["PCG","PG&E Corporation",10,97,1],["PCTY","",6,71,2],["PDD","PDD Holdings",1,15,4],["PEG","Public Service Enterprise Group",10,42,1],["PEGA","",7,8,2],["PEN","",5,56,2],["PEP","PepsiCo",2,130,1],["PFE","Pfizer",5,113,1],["PFG","Principal Financial Group",4,87,1],["PFGC","",2,50,2],["PG","Procter & Gamble",2,112,1],["PGR","Progressive Corporation",4,114,1],["PH","Parker Hannifin",6,76,1],["PHM","PulteGroup",1,65,1],["PII","",1,86,2],["PINS","",0,81,2],["PK","",9,67,2],["PKG","Packaging Corporation of America",8,109,1],["PLD","Prologis",9,77,1],["PLNT","",1,85,2],["PLTR","Palantir Technologies",7,8,1],["PM","Philip Morris International",2,139,1],["PNC","PNC Financial Services",4,35,1],["PNFP","",4,118,2],["PNR","Pentair",6,76,1],["PNW","Pinnacle West Capital",10,97,1],["PODD","Insulet Corporation",5,56,1],["POR","",10,42,2],["POST","",2,108,2],["PPC","",2,108,2],["PPG","PPG Industries",8,132,1],["PPL","PPL Corporation",10,42,1],["PR","",3,103,2],["PRI","",4,87,2],["PRU","Prudential Financial",4,87,1],["PSA","Public Storage",9,125,1],["PSN","",6,1,2],["PSX","Phillips 66",3,104,1],["PTC","PTC Inc.",7,8,1],["PVH","",1,7,2],["PWR","Quanta Services",6,24,1],["PYPL","PayPal",4,141,1],["Q","Qnity Electronics",7,126,1],["QCOM","Qualcomm",7,127,1],["QLYS","",7,134,2],["R","",6,18,2],["RBA","",6,40,2],["RBC","",6,76,2],["RCL","Royal Caribbean Group",1,68,1],["RDDT","Reddit",0,82,1],["REG","Regency Centers",9,123,1],["REGN","Regeneron Pharmaceuticals",5,13,1],["REXR","",9,77,2],["RF","Regions Financial Corporation",4,118,1],["RGA","",4,119,2],["RGEN","",5,13,2],["RGLD","",8,54,2],["RH","",1,66,2],["RJF","Raymond James Financial",4,84,1],["RL","Ralph Lauren Corporation",1,7,1],["RLI","",4,114,2],["RMBS","",7,127,2],["RMD","ResMed",5,56,1],["RNR","",4,119,2],["ROIV","",5,13,2],["ROK","Rockwell Automation",6,43,1],["ROL","Rollins, Inc.",6,47,1],["ROP","Roper Technologies",7,45,1],["ROST","Ross Stores",1,6,1],["RPM","",8,132,2],["RRC","",3,103,2],["RRX","",6,43,2],["RS","",8,133,2],["RSG","Republic Services",6,47,1],["RTX","RTX Corporation",6,1,1],["RVTY","Revvity",5,56,1],["RYAN","",4,78,2],["RYN","",9,138,2],["SAIA","",6,18,2],["SAIC","",6,40,2],["SANM","",7,46,2],["SARO","",6,1,2],["SBAC","SBA Communications",9,137,1],["SBRA","",9,58,2],["SBUX","Starbucks",1,122,1],["SCHW","Charles Schwab Corporation",4,84,1],["SCI","",1,131,2],["SEIC","",4,9,2],["SF","",4,84,2],["SFM","",2,51,2],["SGI","",1,63,2],["SHC","",5,59,2],["SHOP","Shopify",7,83,4],["SHW","Sherwin-Williams",8,132,1],["SIGI","",4,114,2],["SIRI","",0,14,2],["SITM","",7,127,2],["SJM","J.M. Smucker Company (The)",2,108,1],["SKYD","Skydance",0,94,1],["SLAB","",7,127,2],["SLB","Schlumberger",3,102,1],["SLGN","",8,91,2],["SLM","",4,28,2],["SMCI","Supermicro",7,136,1],["SMG","",8,48,2],["SMTC","",7,127,2],["SN","",1,69,2],["SNA","Snap-on",6,76,1],["SNDK","Sandisk",7,136,1],["SNPS","Synopsys",7,8,1],["SNX","",7,135,2],["SO","Southern Company",10,42,1],["SOLS","",8,132,2],["SOLV","Solventum",5,61,1],["SON","",8,109,2],["SPG","Simon Property Group",9,123,1],["SPGI","S&P Global",4,49,1],["SPXC","",6,76,2],["SR","",10,53,2],["SRE","Sempra",10,97,1],["SSB","",4,118,2],["SSD","",6,16,2],["ST","",6,43,2],["STAG","",9,77,2],["STE","Steris",5,56,1],["STLD","Steel Dynamics",8,133,1],["STRL","",6,24,2],["STT","State Street Corporation",4,9,1],["STWD","",4,92,2],["STX","Seagate Technology",7,136,1],["STZ","Constellation Brands",2,33,1],["SUI","",9,129,2],["SW","Smurfit Westrock",8,109,1],["SWK","Stanley Black & Decker",6,76,1],["SWKS","Skyworks Solutions",7,127,1],["SWX","",10,53,2],["SYF","Synchrony Financial",4,28,1],["SYK","Stryker Corporation",5,56,1],["SYNA","",7,127,2],["SYY","Sysco",2,50,1],["T","AT&T",0,80,1],["TDG","TransDigm Group",6,1,1],["TDY","Teledyne Technologies",7,45,1],["TEAM","Atlassian",7,8,4],["TECH","Bio-Techne",5,88,1],["TEL","TE Connectivity",7,46,1],["TER","Teradyne",7,126,1],["TEX","",6,25,2],["TFC","Truist Financial",4,35,1],["TGT","Target Corporation",2,29,1],["THC","",5,57,2],["THG","",4,114,2],["THO","",1,86,2],["TJX","TJX Companies",1,6,1],["TKO","TKO Group Holdings",0,94,1],["TKR","",6,76,2],["TLN","",10,73,2],["TMO","Thermo Fisher Scientific",5,88,1],["TMUS","T-Mobile US",0,143,1],["TNL","",1,68,2],["TOL","",1,65,2],["TOST","",4,141,2],["TPL","Texas Pacific Land Corporation",3,103,1],["TPR","Tapestry, Inc.",1,7,1],["TREX","",6,16,2],["TRGP","Targa Resources",3,105,1],["TRI","Thomson Reuters",6,121,4],["TRMB","Trimble Inc.",7,8,1],["TROW","T. Rowe Price",4,9,1],["TRU","",6,121,2],["TRV","Travelers Companies (The)",4,114,1],["TSCO","Tractor Supply",1,107,1],["TSLA","Tesla, Inc.",1,10,1],["TSN","Tyson Foods",2,108,1],["TT","Trane Technologies",6,16,1],["TTC","",6,2,2],["TTEK","",6,24,2],["TTMI","",7,46,2],["TTWO","Take-Two Interactive",0,81,1],["TWLO","Twilio",7,134,1],["TXN","Texas Instruments",7,127,1],["TXNM","",10,42,2],["TXRH","",1,122,2],["TXT","Textron",6,1,1],["TYL","Tyler Technologies",7,8,1],["UAL","United Airlines Holdings",6,110,1],["UBER","Uber",6,111,1],["UBSI","",4,118,2],["UDR","UDR, Inc.",9,95,1],["UFPI","",6,16,2],["UGI","",10,53,2],["UHS","Universal Health Services",5,57,1],["ULS","",6,121,2],["ULTA","Ulta Beauty",1,107,1],["UMBF","",4,118,2],["UNH","UnitedHealth Group",5,89,1],["UNM","",4,87,2],["UNP","Union Pacific Corporation",6,116,1],["UPS","United Parcel Service",6,4,1],["URI","United Rentals",6,140,1],["USB","U.S. Bancorp",4,35,1],["USFD","",2,50,2],["UTHR","",5,13,2],["V","Visa Inc.",4,141,1],["VAL","",3,101,2],["VC","",1,11,2],["VEEV","Veeva Systems",5,61,1],["VFC","",1,7,2],["VIAV","",7,22,2],["VICI","Vici Properties",9,67,1],["VICR","",6,43,2],["VLO","Valero Energy",3,104,1],["VLTO","Veralto",6,47,1],["VLY","",4,118,2],["VMC","Vulcan Materials Company",8,26,1],["VMI","",6,76,2],["VMRK","Vivmark Residential",9,95,1],["VNO","",9,99,2],["VNOM","",3,105,2],["VNT","",7,45,2],["VOYA","",4,96,2],["VRSK","Verisk Analytics",6,121,1],["VRSN","Verisign",7,83,1],["VRT","Vertiv",6,43,1],["VRTX","Vertex Pharmaceuticals",5,13,1],["VST","Vistra Corp.",10,42,1],["VTR","Ventas",9,58,1],["VTRS","Viatris",5,113,1],["VVV","",1,12,2],["VYLR","Vylor",2,3,1],["VZ","Verizon",0,80,1],["WAB","Wabtec",6,25,1],["WAL","",4,118,2],["WAT","Waters Corporation",5,88,1],["WCC","",6,140,2],["WDAY","Workday, Inc.",7,8,1],["WDC","Western Digital",7,136,1],["WEC","WEC Energy Group",10,42,1],["WELL","Welltower",9,58,1],["WEX","",4,141,2],["WFC","Wells Fargo",4,35,1],["WFRD","",3,102,2],["WH","",1,68,2],["WHR","",1,69,2],["WING","",1,122,2],["WLK","",8,132,2],["WM","Waste Management",6,47,1],["WMB","Williams Companies",3,105,1],["WMG","",0,94,2],["WMS","",6,16,2],["WMT","Walmart",2,29,1],["WPC","",9,39,2],["WRB","W. R. Berkley Corporation",4,114,1],["WSM","Williams-Sonoma, Inc.",1,66,1],["WSO","",6,140,2],["WST","West Pharmaceutical Services",5,60,1],["WTFC","",4,118,2],["WTRG","",10,142,2],["WTS","",6,16,2],["WTW","Willis Towers Watson",4,78,1],["WWD","",6,43,2],["WY","Weyerhaeuser",9,138,1],["WYNN","Wynn Resorts",1,19,1],["XEL","Xcel Energy",10,97,1],["XOM","ExxonMobil",3,79,1],["XPO","",6,18,2],["XRAY","",5,60,2],["XYL","Xylem Inc.",6,76,1],["XYZ","Block, Inc.",4,141,1],["YETI","",1,86,2],["YUM","Yum! Brands",1,122,1],["ZBH","Zimmer Biomet",5,56,1],["ZBRA","Zebra Technologies",7,45,1],["ZION","",4,118,2],["ZS","Zscaler",7,134,4],["ZTS","Zoetis",5,113,1]]};
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const SERVER = "Webull";
+const DIMS = ["value","future","past","health","dividend"];
+const DIMLBL = {value:"Value",future:"Future",past:"Past",health:"Health",dividend:"Dividend"};
+const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem("ssc:" + k)); localStorage.setItem("ssc:" + k, JSON.stringify(v)); } catch (e) { return null; } };
+
+/* ---------- Universe ---------- */
+let UNIVERSE = RAW.u.map(r => ({ s: r[0], n: r[1], sec: RAW.secs[r[2]], sub: RAW.subs[r[3]], ix: r[4] }));
+const SECTORS = RAW.secs.slice();
+const wbSym = s => s.replace(/\./g, " ");
+const fromWb = s => s.replace(/ /g, ".");
+
+/* ---------- State ---------- */
+const DEFAULT_SET = { discount: 0.09, terminal: 0.025, maxGrowth: 0.20, rf: 0.04, staleDays: 7, workers: 2 };
+const set = Object.assign({}, DEFAULT_SET, LS("set") || {});
+const state = { snaps: {}, funds: {}, pxAt: null, rows: [], ctx: {}, filtered: [], sort: { k: "mcap", dir: -1 }, page: 0, sel: null, mcp: null, db: null, running: false, paused: false, names: {} };
+const PAGE = 50;
+let MARKET = "US";
+const PXS = { US: ["", "connecting…"], MY: ["", "not loaded"] };
+const US_U = () => UNIVERSE;
+function pxStatus(mk, cls, txt) { if (cls != null) PXS[mk] = [cls, txt]; if (mk !== MARKET) return; const [c, t] = PXS[mk]; $("dotPx").className = "dot " + c; $("stPx").textContent = t; }
+
+/* ---------- Formatting ---------- */
+const isNum = v => v != null && Number.isFinite(v);
+const fPct = (v, d = 1) => isNum(v) ? (v * 100).toFixed(d) + "%" : "–";
+const fX = v => isNum(v) ? v.toFixed(1) + "x" : "–";
+/* Money symbol for the rows being drawn: "$" for US stocks, "RM" while a Bursa view or report renders. */
+let MONEY = "$";
+const fUsd = v => isNum(v) ? MONEY + (v >= 1000 ? v.toLocaleString("en-US", { maximumFractionDigits: 0 }) : MONEY === "RM" && v < 10 ? v.toFixed(3) : v.toFixed(2)) : "–";
+const fBig = v => { if (!isNum(v)) return "–"; const a = Math.abs(v), s = v < 0 ? "-" : ""; return s + MONEY + (a >= 1e12 ? (a / 1e12).toFixed(2) + "T" : a >= 1e9 ? (a / 1e9).toFixed(1) + "B" : a >= 1e6 ? (a / 1e6).toFixed(0) + "M" : a.toFixed(0)); };
+const ago = t => { if (!t) return "never"; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* Diverging color for total score: rust (weak) → grey → teal (strong) */
+
+/* ---------- Banner & errors ---------- */
+function banner(msg, kind, btn) {
+  const b = $("banner"); if (!msg) { b.classList.remove("on"); return; }
+  b.className = "banner on" + (kind === "err" ? " err" : ""); $("bannerTxt").textContent = msg;
+  const bb = $("bannerBtn"); if (btn) { bb.hidden = false; bb.textContent = btn.label; bb.onclick = btn.fn; } else bb.hidden = true;
+}
+function errText(e) {
+  const c = e && e.code;
+  switch (c) {
+    case "needs_reauth": return "Your Webull connection has expired. Reconnect Webull in claude.ai Settings → Connectors, then reload.";
+    case "server_not_connected": return "Webull isn't connected. Add the Webull connector in claude.ai Settings → Connectors, then reload.";
+    case "selection_required": return "You have more than one Webull connector. Choose one in the prompt claude.ai shows, then reload.";
+    case "not_in_manifest": return "Webull is turned off for this page. Allow it in the page's connector settings, then reload.";
+    case "blocked_by_policy": return "Your organization's policy blocks this Webull tool.";
+    case "approval_required": return "This page needs your approval to call Webull.";
+    case "server_unavailable": return "Webull didn't respond. Try again in a minute.";
+    case "upstream_error": return "Webull didn't answer this request. The Webull connector may have dropped: check it in claude.ai Settings → Connectors, then try again.";
+    case "not_granted": case "capability_disabled": case "capability_removed": return "Connectors aren't available in this view. Open the page on claude.ai.";
+    case "tool_error": return "Webull returned an error: " + String(e.message || "").slice(0, 200);
+    default: return "Something went wrong talking to Webull (" + (c || "unknown") + "). Try again.";
+  }
+}
+const FATAL = new Set(["needs_reauth", "server_not_connected", "selection_required", "not_in_manifest", "blocked_by_policy", "not_granted", "capability_disabled", "capability_removed", "approval_required"]);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function call(tool, input, cache, server) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await state.mcp.callTool(server || SERVER, tool, input, cache ? { cache } : undefined);
+      return res.payload;
+    } catch (e) {
+      const msg = String((e && e.message) || "");
+      const throttled = e && e.code === "tool_error" && /rate|frequen|too many|limit/i.test(msg);
+      if (attempt === 0 && ((e && e.retryable) || throttled)) { await sleep((e.retryAfterMs || 2500) + Math.random() * 1500); continue; }
+      throw e;
+    }
+  }
+}
+
+/* ---------- Prices ---------- */
+async function loadPrices(force) {
+  if (!state.mcp) return;
+  pxStatus("US", "busy", "loading…"); if (MARKET === "US") $("btnPx").disabled = true;
+  const syms = UNIVERSE.map(u => wbSym(u.s));
+  const batches = []; for (let i = 0; i < syms.length; i += 100) batches.push(syms.slice(i, i + 100));
+  let ok = 0, firstErr = null;
+  const cache = force ? { staleTime: 0, gcTime: 86400000, refresh: true } : { staleTime: 5 * 60000, gcTime: 86400000 };
+  async function one(batch) {
+    let list = batch;
+    for (let tries = 0; tries < 3 && list.length; tries++) {
+      try {
+        const p = await call("get_stock_snapshot", { symbols: list.join(","), category: "US_STOCK", extend_hour_required: false, overnight_required: false }, cache);
+        (Array.isArray(p) ? p : []).forEach(s => { state.snaps[fromWb(s.symbol)] = s; ok++; });
+        return;
+      } catch (e) {
+        const m = String(e.message || "") + JSON.stringify(e.result || "");
+        const bad = m.match(/INVALID_SYMBOL[^\[]*\[([^\]]+)\]/);
+        if (e.code === "tool_error" && bad) { const drop = new Set(bad[1].split(",").map(x => x.trim())); list = list.filter(x => !drop.has(x)); continue; }
+        throw e;
+      }
+    }
+  }
+  const queue = batches.slice();
+  async function worker() { while (queue.length) { const b = queue.shift(); try { await one(b); } catch (e) { if (!firstErr) firstErr = e; if (FATAL.has(e.code)) { queue.length = 0; } } recomputeSoon(); } }
+  await Promise.all([worker(), worker()]);
+  if (MARKET === "US") $("btnPx").disabled = false;
+  if (ok) { state.pxAt = Date.now(); pxStatus("US", "ok", ok + " quotes · " + ago(state.pxAt)); }
+  else pxStatus("US", "err", "unavailable");
+  if (firstErr && MARKET === "US") {
+    if (firstErr.code === "approval_required") banner(errText(firstErr), "err", { label: "Allow Webull", fn: () => { banner(); loadPrices(true); } });
+    else banner(errText(firstErr), "err", firstErr.code === "server_unavailable" ? { label: "Try again", fn: () => { banner(); loadPrices(true); } } : null);
+  }
+  recompute();
+}
+
+/* ---------- Fundamentals cache (db) ---------- */
+async function loadFundsFromDb() {
+  if (!state.db) return;
+  const col = state.db.collection("fund");
+  const qs = [col.where("s", "<", "H").limit(1000), col.where("s", ">=", "H").where("s", "<", "Q").limit(1000), col.where("s", ">=", "Q").limit(1000)];
+  try {
+    const timer = sleep(12000).then(() => "timeout");
+    const res = await Promise.race([Promise.all(qs.map(q => q.get())), timer]);
+    if (res === "timeout") { banner("Saved fundamentals are taking a while to load. They'll appear when the store answers.", "warn"); return Promise.all(qs.map(q => q.get())).then(applyDb); }
+    applyDb(res);
+  } catch (e) { banner("Couldn't read saved fundamentals (" + (e.code || "error") + "). You can still load them from Webull.", "warn"); }
+  try { const meta = await state.db.doc("meta/universe").get(); if (meta.exists) addExtras((meta.data().extra || []), false); } catch (e) {}
+}
+function applyDb(res) { res.forEach(snap => snap.docs.forEach(d => { const v = d.data(); if (v && v.s) state.funds[v.s] = v; })); updateFdStatus(); recompute(); }
+
+function isStale(doc) { return Engine.needsRefetch(doc) || (Date.now() - doc.t) > set.staleDays * 86400000; }
+
+async function fetchFund(u) {
+  const sym = wbSym(u.s), C = "US_STOCK", cache = { staleTime: 6 * 86400000, gcTime: 7 * 86400000 };
+  const jobs = {
+    inc: call("get_income_statement", { symbol: sym, category: C, type: "ANNUAL", count: 5 }, cache),
+    bs: call("get_balance_sheet", { symbol: sym, category: C, type: "QUARTERLY", count: 5 }, cache),
+    cf: call("get_cash_flow", { symbol: sym, category: C, type: "ANNUAL", count: 5 }, cache),
+    fc: call("get_stock_forecast_eps", { symbol: sym, category: C }, cache),
+    tp: call("get_analyst_target_price", { symbol: sym, category: C }, cache),
+  };
+  const keys = Object.keys(jobs), out = await Promise.allSettled(keys.map(k => jobs[k]));
+  const raw = { t: Date.now(), errs: {} }; let fatal = null, okCount = 0;
+  out.forEach((r, i) => { const k = keys[i]; if (r.status === "fulfilled") { raw[k] = r.value; okCount++; } else { raw.errs[k] = r.reason && r.reason.code || "error"; if (r.reason && FATAL.has(r.reason.code)) fatal = r.reason; } });
+  if (fatal) throw fatal;
+  if (!okCount) { const e = out[0].reason || {}; const err = new Error(e.message || "Webull returned nothing"); err.code = e.code || "upstream_error"; err.allFailed = true; throw err; }
+  const doc = Engine.normalizeFund(u.s, raw), prev = state.funds[u.s];
+  if (prev) { // a part that failed this time keeps the last good copy
+    const map = { inc: "inc", bs: "bs", cf: "cf", fc: "fc", tp: "tp" };
+    Object.keys(raw.errs).forEach(k => { if (prev[map[k]] && !doc[map[k]]) doc[map[k]] = prev[map[k]]; });
+    if (!doc.cur && prev.cur) doc.cur = prev.cur;
+  }
+  return doc;
+}
+
+async function runFundamentals() {
+  if (!state.mcp || state.running) return;
+  const my = MARKET === "MY"; if (my && !MYM.loaded) return;
+  const U = my ? MYM.u : UNIVERSE, SN = my ? MYM.snaps : state.snaps, FD = my ? MYM.funds : state.funds;
+  const col = my ? "fundmy" : "fund", fetchOne = my ? fetchFundMY : fetchFund, idOf = u => my ? u.code : u.s, srv = my ? "Moomoo" : "Webull";
+  const stale = u => isStale(FD[u.s]);
+  const queue = U.filter(stale).sort((a, b) => ((+(SN[b.s] || {}).market_value || 0) - (+(SN[a.s] || {}).market_value || 0)));
+  if (!queue.length) return;
+  state.running = true; state.paused = false; updateFdStatus();
+  const total = queue.length; let done = 0, failed = 0; const t0 = Date.now();
+  $("prog").classList.add("on"); $("btnPause").textContent = "Pause";
+  const tick = () => {
+    $("progBar").style.width = (done / total * 100).toFixed(1) + "%";
+    const per = done ? (Date.now() - t0) / done : 0, left = per * (total - done);
+    $("progTxt").textContent = `${done} / ${total} stocks` + (failed ? ` · ${failed} skipped` : "") + (done > 3 ? ` · about ${Math.max(1, Math.round(left / 60000))} min left` : "") + (state.paused ? " · paused" : "");
+  };
+  tick();
+  let stopErr = null, consecFail = 0;
+  async function worker() {
+    while (queue.length && !stopErr) {
+      while (state.paused && !stopErr) await sleep(400);
+      const u = queue.shift(); if (!u) break;
+      try {
+        const doc = await fetchOne(u);
+        if (!doc.inc && !doc.bs) failed++;
+        FD[u.s] = doc;
+        if (state.db) { try { await state.db.collection(col).doc(idOf(u)).set(doc); } catch (e) { if (e.code === "quota_exceeded") { stopErr = { code: "quota", message: e.message }; } } }
+        consecFail = 0;
+      } catch (e) {
+        if (FATAL.has(e.code)) { stopErr = e; queue.unshift(u); break; }
+        failed++;
+        if (e.allFailed && ++consecFail >= 5) { stopErr = { code: "webull_down" }; break; }
+      }
+      done++; tick(); recomputeSoon(); if (done % 10 === 0) updateFdStatus();
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(4, set.workers)) }, worker));
+  state.running = false; $("prog").classList.remove("on"); updateFdStatus(); recompute();
+  if (my) mmDiagSave(true);
+  if (stopErr && my && MYDIAG.length) { const d = MYDIAG[MYDIAG.length - 1]; stopErr = Object.assign({}, stopErr); stopErr.detail = " (Moomoo said: " + (d.code || "") + " " + d.msg.slice(0, 120) + ")"; }
+  if (stopErr) {
+    if (stopErr.code === "approval_required") banner(errTextS(stopErr, srv), "err", { label: "Allow " + srv, fn: () => { banner(); runFundamentals(); } });
+    else if (stopErr.code === "quota") banner("The page's storage is full: " + stopErr.message, "err");
+    else if (stopErr.code === "webull_down") banner(srv + " stopped answering, so the refresh was paused" + (stopErr.detail || "") + ". Your saved data was left as it was. Check that " + srv + " is still connected in claude.ai Settings → Connectors, then press Refresh again.", "err", { label: "Try again", fn: () => { banner(); runFundamentals(); } });
+    else banner(errTextS(stopErr, srv) + (stopErr.detail || ""), "err");
+  } else if (failed) banner(failed + " stocks returned no data from " + srv + " (often new listings, trusts or foreign listings). They stay in the list with price data only.", "warn");
+}
+
+/* ---------- Custom tickers ---------- */
+function addExtras(list, persist) {
+  let added = 0;
+  list.forEach(x => { const s = String(x.s || x).toUpperCase().trim(); if (!s || UNIVERSE.some(u => u.s === s)) return; UNIVERSE.push({ s, n: x.n || "", sec: x.sec || "Unclassified", sub: x.sub || "Unclassified", ix: 8 }); added++; });
+  if (added && !SECTORS.includes("Unclassified")) { SECTORS.push("Unclassified"); buildSectorChips(); }
+  if (persist && state.db) state.db.doc("meta/universe").set({ extra: UNIVERSE.filter(u => u.ix & 8).map(u => ({ s: u.s, n: u.n, sec: u.sec, sub: u.sub })) }).catch(() => {});
+  return added;
+}
+
+/* ---------- Compute, filter, sort ---------- */
+let rcTimer = null;
+function recomputeSoon() { if (rcTimer) return; rcTimer = setTimeout(() => { rcTimer = null; recompute(); }, 1200); }
+function setTpFx() { const fx = (state.hold && state.hold.fx) || {}; set.tpFx = { CNY: fx.USDCNY || 6.7, HKD: fx.USDHKD || 7.8, MYR: fx.USDMYR || 4.09 }; }
+function medText() {
+  const my = MARKET === "MY", c = (my ? state.myCtx : state.ctx) || {};
+  if (!c.mPE) return my ? "Prices in RM" : "";
+  return my ? `Bursa median P/E ${c.mPE.toFixed(1)}x · revenue growth ${fPct(c.mRevG)} · prices in RM, about 15 min delayed` : `Universe median P/E ${c.mPE.toFixed(1)}x · forecast EPS growth ${fPct(c.mFcG)} · revenue growth ${fPct(c.mRevG)}`;
+}
+function recompute() {
+  if (MARKET === "MY") {
+    computeMy(); applyFilters();
+    if (state.sel && String(state.sel).startsWith("my:") && $("drawer").classList.contains("on")) { const r = state.myRows.find(x => "my:" + x.s === state.sel); if (r) renderDrawer(r, true); }
+    return;
+  }
+  if (typeof VIEW !== "undefined" && VIEW === "hold" && state.holdEdit) { setTpFx(); const o = Engine.computeAll(UNIVERSE, state.snaps, state.funds, set); state.rows = o.rows; state.ctx = o.ctx; return; }
+  setTpFx();
+  const out = Engine.computeAll(UNIVERSE, state.snaps, state.funds, set);
+  out.rows.forEach(r => { if (!r.n && state.names[r.s]) r.n = state.names[r.s]; });
+  state.rows = out.rows; state.ctx = out.ctx;
+  const c = out.ctx;
+  $("medians").textContent = medText();
+  applyFilters();
+  if (state.sel) { const r = state.rows.find(x => x.s === state.sel); if (r && $("drawer").classList.contains("on")) renderDrawer(r, true); }
+}
+
+const F = {};
+const FILTER_IDS = ["fq", "ix1", "ix2", "ix4", "ix8", "sValue", "sFuture", "sPast", "sHealth", "sDividend", "sTotal", "fDisc", "fPe", "fPb", "fUp", "fMcap", "fFcg", "fRevg", "fEpsg", "fRoe", "fDe", "fYld", "fSh", "fHasFd"];
+function readFilters() {
+  FILTER_IDS.forEach(id => { const el = $(id); F[id] = el.type === "checkbox" ? el.checked : el.value; });
+  F.sectors = [...document.querySelectorAll("#secChips .chip[aria-pressed=true]")].map(b => b.dataset.sec);
+  LS("filters", Object.assign({}, F));
+}
+function writeFilters(v) {
+  FILTER_IDS.forEach(id => { const el = $(id); if (!(id in v)) return; if (el.type === "checkbox") el.checked = !!v[id]; else el.value = v[id]; });
+  document.querySelectorAll("#secChips .chip").forEach(b => b.setAttribute("aria-pressed", (v.sectors || []).includes(b.dataset.sec) ? "true" : "false"));
+}
+const nOr = v => v === "" || v == null ? null : +v;
+function applyFilters() {
+  readFilters();
+  const q = F.fq.trim().toLowerCase();
+  const ixMask = (F.ix1 ? 1 : 0) | (F.ix2 ? 2 : 0) | (F.ix4 ? 4 : 0) | (F.ix8 ? 8 : 0);
+  const min = (v, x) => v == null || (isNum(x) && x >= v);
+  const max = (v, x) => v == null || (isNum(x) && x <= v);
+  const up = nOr(F.fUp), disc = nOr(F.fDisc), pe = nOr(F.fPe), pb = nOr(F.fPb), mc = nOr(F.fMcap), fcg = nOr(F.fFcg), revg = nOr(F.fRevg), epsg = nOr(F.fEpsg), roe = nOr(F.fRoe), de = nOr(F.fDe), yld = nOr(F.fYld), tot = nOr(F.sTotal);
+  const smin = {}; DIMS.forEach(d => smin[d] = +F["s" + DIMLBL[d]] || 0);
+  const anyScore = DIMS.some(d => smin[d] > 0) || tot > 0;
+  state.filtered = (MARKET === "MY" ? state.myRows : state.rows).filter(r => {
+    if (!(r.ix & ixMask)) return false;
+    if (q && !(r.s.toLowerCase().includes(q) || (r.n || "").toLowerCase().includes(q) || (r.code && r.code.startsWith(q)))) return false;
+    if (F.sectors.length && !F.sectors.includes(r.sec)) return false;
+    if (F.fHasFd && !r.hasFund) return false;
+    if (anyScore) { if (!r.hasFund) return false; if (DIMS.some(d => r.score[d] < smin[d])) return false; if (tot && r.total < tot) return false; }
+    if (!min(disc == null ? null : disc / 100, r.disc)) return false;
+    if (!max(pe, r.pe)) return false;
+    if (!min(up == null ? null : up / 100, r.upside)) return false;
+    if (!max(pb, r.pb)) return false;
+    if (!min(mc, r.mcap)) return false;
+    if (!min(fcg == null ? null : fcg / 100, r.fcG)) return false;
+    if (!min(revg == null ? null : revg / 100, r.revG)) return false;
+    if (!min(epsg == null ? null : epsg / 100, r.epsG)) return false;
+    if (!min(roe == null ? null : roe / 100, r.roe)) return false;
+    if (!max(de == null ? null : de / 100, r.de)) return false;
+    if (!min(yld == null ? null : yld / 100, r.yld)) return false;
+    const st = r.sh && r.sh.status;
+    if (F.fSh === "pass" && st !== "pass") return false;
+    if (F.fSh === "passreview" && !(st === "pass" || st === "review")) return false;
+    if (F.fSh === "nofail" && st === "fail") return false;
+    return true;
+  });
+  sortRows(); state.page = Math.min(state.page, Math.max(0, Math.ceil(state.filtered.length / PAGE) - 1)); renderTable();
+}
+
+const COLS = [
+  { k: "s", l: "Company", cls: "l" },
+  { k: "total", l: "Snowflake", cls: "l" },
+  { k: "price", l: "Price" },
+  { k: "chg", l: "1D" },
+  { k: "mcap", l: "Mkt cap" },
+  { k: "pe", l: "P/E" },
+  { k: "disc", l: "Vs fair value" },
+  { k: "roe", l: "ROE" },
+  { k: "de", l: "Debt/Eq" },
+  { k: "yld", l: "Yield" },
+  { k: "sh", l: "Shariah", cls: "l" },
+];
+function sortRows() {
+  const { k, dir } = state.sort;
+  const val = r => k === "sh" ? ({ pass: 3, review: 2, na: 1, fail: 0 }[r.sh && r.sh.status] ?? 1) : k === "total" ? (r.hasFund ? r.total : null) : r[k];
+  state.filtered.sort((a, b) => {
+    const A = val(a), B = val(b);
+    if (k === "s") return dir * String(A).localeCompare(String(B));
+    const an = A == null || (typeof A === "number" && !Number.isFinite(A)), bn = B == null || (typeof B === "number" && !Number.isFinite(B));
+    if (an && bn) return 0; if (an) return 1; if (bn) return -1;
+    return dir * (A - B);
+  });
+}
+function renderHead() {
+  $("thead").innerHTML = COLS.map(c => `<th class="${c.cls || ""}" data-k="${c.k}" tabindex="0" ${state.sort.k === c.k ? `aria-sort="${state.sort.dir > 0 ? "ascending" : "descending"}"` : ""}>${c.l}</th>`).join("");
+  $("thead").querySelectorAll("th").forEach(th => {
+    const go = () => { const k = th.dataset.k; state.sort = state.sort.k === k ? { k, dir: -state.sort.dir } : { k, dir: k === "s" || k === "pe" || k === "de" ? 1 : -1 }; renderHead(); sortRows(); renderTable(); };
+    th.onclick = go; th.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+  });
+}
+
+
+/* ---------- Colors ---------- */
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function hex2rgb(h) { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join(""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function mix(a, b, t) { const A = hex2rgb(a), B = hex2rgb(b); return "rgb(" + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",") + ")"; }
+let PAL = {};
+function readPal() { PAL = { s: ["--s0", "--s1", "--s2", "--s3", "--s4"].map(cssVar), line: cssVar("--line"), ink: cssVar("--ink"), ink2: cssVar("--ink-2"), ink3: cssVar("--ink-3"), accent: cssVar("--accent"), good: cssVar("--good"), bad: cssVar("--bad"), warn: cssVar("--warn"), surface2: cssVar("--surface-2") }; }
+/* Score scale: red (weak) → orange → yellow → lime → green (strong), as a 0–30 total. */
+function scoreColor(total) { const t = Math.max(0, Math.min(1, total / 30)) * 4, i = Math.min(3, Math.floor(t)); return mix(PAL.s[i], PAL.s[i + 1], t - i); }
+const SHL = { pass: "Pass", review: "Review", fail: "Fail", na: "No data" };
+
+/* ---------- Snowflake (rounded) ---------- */
+function smoothPath(P) {
+  const n = P.length; let d = `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = P[(i - 1 + n) % n], p1 = P[i], p2 = P[(i + 1) % n], p3 = P[(i + 2) % n], k = 0.9 / 6;
+    const c1 = [p1[0] + (p2[0] - p0[0]) * k, p1[1] + (p2[1] - p0[1]) * k], c2 = [p2[0] - (p3[0] - p1[0]) * k, p2[1] - (p3[1] - p1[1]) * k];
+    d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d + "Z";
+}
+function flake(score, size, labels) {
+  const W = labels ? size + 200 : size, H = labels ? size + 64 : size, cx = W / 2, cy = H / 2, R = size / 2 - 2;
+  const ang = i => -Math.PI / 2 + i * 2 * Math.PI / 5;
+  const pt = (i, v) => [cx + Math.cos(ang(i)) * R * v, cy + Math.sin(ang(i)) * R * v];
+  let g = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${PAL.surface2}" />`;
+  for (let k = 1; k <= 6; k++) g += `<circle cx="${cx}" cy="${cy}" r="${(R * k / 6).toFixed(1)}" fill="none" stroke="${PAL.line}" stroke-width="${k === 6 ? 1.2 : .8}"/>`;
+  DIMS.forEach((_, i) => { const [x, y] = pt(i, 1); g += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${PAL.line}" stroke-width=".8"/>`; });
+  if (score) {
+    const tot = DIMS.reduce((a, d) => a + score[d], 0), col = scoreColor(tot);
+    g += `<path d="${smoothPath(DIMS.map((d, i) => pt(i, Math.max(0.1, score[d] / 6))))}" fill="${col}" fill-opacity=".9" stroke="${col}" stroke-width="1.5" stroke-linejoin="round"/>`;
+  }
+  if (labels) DIMS.forEach((d, i) => {
+    const [x, y] = pt(i, 1.1); const anchor = Math.abs(x - cx) < 4 ? "middle" : x > cx ? "start" : "end";
+    const dy = y < cy - R * 0.9 ? -6 : y > cy + R * 0.5 ? 14 : 4;
+    g += `<text x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${anchor}" font-size="12" font-weight="800" letter-spacing=".8" fill="${PAL.ink2}">${DIMLBL[d].toUpperCase()}${score ? ` <tspan fill="${PAL.ink}">${score[d]}</tspan>` : ""}</text>`;
+  });
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="max-width:100%;height:auto" role="img" aria-label="${score ? "Snowflake: " + DIMS.map(d => DIMLBL[d] + " " + score[d] + " of 6").join(", ") : "No snowflake yet"}">${g}</svg>`;
+}
+
+/* ---------- Small charts (SVG) ---------- */
+const tipEl = () => $("tip");
+document.addEventListener("mouseover", e => { const t = e.target.closest && e.target.closest("[data-tip]"); const el = tipEl(); if (!el) return; if (t) { el.textContent = t.getAttribute("data-tip"); el.style.display = "block"; } else el.style.display = "none"; });
+document.addEventListener("mousemove", e => { const el = tipEl(); if (el && el.style.display === "block") { el.style.left = (e.clientX + 12) + "px"; el.style.top = (e.clientY + 12) + "px"; } });
+
+function valuationChart(price, fv) {
+  const W = 560, H = 150, L = 0, maxV = Math.max(price, fv) * 1.35, x = v => L + (v / maxV) * W;
+  const z1 = x(fv * 0.8), z2 = x(Math.min(maxV, fv * 1.2));
+  let g = `<rect x="0" y="0" width="${z1}" height="${H - 26}" fill="${PAL.good}" opacity=".16"/>
+    <rect x="${z1}" y="0" width="${z2 - z1}" height="${H - 26}" fill="${PAL.warn}" opacity=".14"/>
+    <rect x="${z2}" y="0" width="${W - z2}" height="${H - 26}" fill="${PAL.bad}" opacity=".16"/>
+    <text x="6" y="${H - 8}" font-size="11" font-weight="700" fill="${PAL.good}">20% undervalued</text>
+    <text x="${(z1 + z2) / 2}" y="${H - 8}" font-size="11" font-weight="700" text-anchor="middle" fill="${PAL.warn}">About right</text>
+    <text x="${W - 6}" y="${H - 8}" font-size="11" font-weight="700" text-anchor="end" fill="${PAL.bad}">20% overvalued</text>`;
+  const bar = (y, v, label, col) => `<rect x="0" y="${y}" width="${Math.max(4, x(v))}" height="34" rx="4" fill="${col}" data-tip="${label}: ${fUsd(v)}"/><text x="10" y="${y + 22}" font-size="13" font-weight="800" fill="#0c1218">${label} ${fUsd(v)}</text>`;
+  g += bar(16, price, "Current price", PAL.ink2) + bar(62, fv, "Fair value", PAL.accent);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Current price ${fUsd(price)} versus fair value ${fUsd(fv)}">${g}</svg>`;
+}
+function hbars(items, fmt) {
+  const W = 520, rowH = 34, H = items.length * rowH + 4, LBL = 170;
+  const vals = items.map(i => i.v).filter(isNum); if (!vals.length) return `<p class="note">No data.</p>`;
+  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals) || 1, span = hi - lo || 1, x = v => LBL + ((v - lo) / span) * (W - LBL - 70);
+  let g = `<line x1="${x(0)}" y1="0" x2="${x(0)}" y2="${H}" stroke="${PAL.line}"/>`;
+  items.forEach((it, i) => {
+    const y = i * rowH + 6, v = it.v;
+    g += `<text x="0" y="${y + 15}" font-size="12" fill="${it.hl ? PAL.ink : PAL.ink2}" font-weight="${it.hl ? 800 : 600}">${esc(it.l)}</text>`;
+    if (isNum(v)) { const a = x(Math.min(0, v)), b = x(Math.max(0, v)); g += `<rect x="${a}" y="${y + 2}" width="${Math.max(2, b - a)}" height="18" rx="3" fill="${it.hl ? PAL.accent : PAL.ink3}" data-tip="${esc(it.l)}: ${fmt(v)}"/><text x="${b + 6}" y="${y + 15}" font-size="12" font-weight="700" fill="${PAL.ink}">${fmt(v)}</text>`; }
+    else g += `<text x="${x(0) + 6}" y="${y + 15}" font-size="12" fill="${PAL.ink3}">no data</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(items.map(i => i.l + " " + (isNum(i.v) ? fmt(i.v) : "no data")).join(", "))}">${g}</svg>`;
+}
+function columns(series, fmt, title) {
+  const s = series.filter(p => isNum(p.v)); if (s.length < 2) return `<p class="note">${esc(title)}: not enough history.</p>`;
+  const W = 520, H = 170, T = 24, B = 26, lo = Math.min(0, ...s.map(p => p.v)), hi = Math.max(0, ...s.map(p => p.v)) || 1;
+  const y = v => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B), bw = Math.min(56, (W - 20) / s.length - 14);
+  let g = `<text x="0" y="12" font-size="12" font-weight="800" fill="${PAL.ink2}">${esc(title)}</text><line x1="0" y1="${y(0)}" x2="${W}" y2="${y(0)}" stroke="${PAL.line}"/>`;
+  s.forEach((p, i) => {
+    const cx = 10 + (i + 0.5) * ((W - 20) / s.length), top = y(Math.max(0, p.v)), bot = y(Math.min(0, p.v)), last = i === s.length - 1;
+    g += `<rect x="${cx - bw / 2}" y="${top}" width="${bw}" height="${Math.max(2, bot - top)}" rx="4" fill="${last ? PAL.accent : PAL.ink3}" opacity="${last ? 1 : .7}" data-tip="${esc(p.l)}: ${fmt(p.v)}"/>`;
+    g += `<text x="${cx}" y="${p.v >= 0 ? top - 5 : bot + 13}" font-size="11" font-weight="700" text-anchor="middle" fill="${PAL.ink}">${fmt(p.v)}</text>`;
+    g += `<text x="${cx}" y="${H - 6}" font-size="11" text-anchor="middle" fill="${PAL.ink3}">${esc(p.l)}</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title + ": " + s.map(p => p.l + " " + fmt(p.v)).join(", "))}">${g}</svg>`;
+}
+const fEps = v => (v < 0 ? "-" : "") + MONEY + Math.abs(v).toFixed(MONEY === "RM" ? 4 : 2);
+
+/* ---------- Results: cards or table ---------- */
+let VIEW = LS("view") === "table" ? "table" : "cards";
+if (VIEW === "my") { VIEW = "cards"; MARKET = "MY"; } // the old saved-stocks Malaysia view is now the Bursa market
+function valTag(r) {
+  if (!isNum(r.disc)) return `<span class="vtag muted">${r.hasFund ? "No fair value" : "No data yet"}</span>`;
+  const p = Math.round(Math.abs(r.disc) * 100);
+  return r.disc >= 0 ? `<span class="vtag up">${p}% below fair value</span>` : `<span class="vtag down">${p}% above fair value</span>`;
+}
+const LOGO = {"cols":28,"rows":28,"idx":{"A":0,"AA":1,"AAL":2,"AAON":3,"AAPL":4,"ABBV":5,"ABNB":6,"ABT":7,"ACGL":8,"ACI":9,"ACM":10,"ACN":11,"ADBE":12,"ADC":13,"ADI":14,"ADM":15,"ADP":16,"ADSK":17,"AEE":18,"AEIS":19,"AEP":20,"AES":21,"AFG":22,"AFL":23,"AGCO":24,"AGNC":25,"AIG":26,"AIZ":27,"AJG":28,"AKAM":29,"ALB":30,"ALGM":31,"ALGN":32,"ALK":33,"ALL":34,"ALLE":35,"ALLY":36,"ALSN":37,"ALV":38,"AM":39,"AMAT":40,"AMCR":41,"AMD":42,"AME":43,"AMG":44,"AMGN":45,"AMH":46,"AMKR":47,"AMP":48,"AMT":49,"AMZN":50,"AN":51,"ANET":52,"ANF":53,"AON":54,"AOS":55,"APA":56,"APD":57,"APG":58,"APH":59,"APO":60,"APP":61,"APPF":62,"APTV":63,"AR":64,"ARE":65,"ARES":66,"ARM":67,"ARMK":68,"ARW":69,"ARWR":70,"ASB":71,"ASH":72,"ASML":73,"ATI":74,"ATO":75,"ATR":76,"AVAV":77,"AVGO":78,"AVNT":79,"AVT":80,"AVTR":81,"AVY":82,"AWK":83,"AXON":84,"AXP":85,"AXTA":86,"AYI":87,"AZN":88,"AZO":89,"BA":90,"BAC":91,"BAH":92,"BAX":93,"BBWI":94,"BBY":95,"BC":96,"BCO":97,"BDX":98,"BE":99,"BEN":100,"BG":101,"BHF":102,"BIIB":103,"BILL":104,"BIO":105,"BJ":106,"BKNG":107,"BKR":108,"BLK":109,"BMRN":110,"BMY":111,"BNY":112,"BR":113,"BRKR":114,"BRO":115,"BROS":116,"BRX":117,"BSX":118,"BSY":119,"BTSG":120,"BURL":121,"BWA":122,"BWXT":123,"BX":124,"BXP":125,"BYD":126,"C":127,"CACI":128,"CAH":129,"CAR":130,"CARR":131,"CART":132,"CAT":133,"CAVA":134,"CB":135,"CBOE":136,"CBRE":137,"CBSH":138,"CBT":139,"CCEP":140,"CCI":141,"CCK":142,"CCL":143,"CDE":144,"CDNS":145,"CDW":146,"CEG":147,"CELH":148,"CF":149,"CFG":150,"CFR":151,"CG":152,"CHD":153,"CHDN":154,"CHH":155,"CHTR":156,"CHWY":157,"CI":158,"CIEN":159,"CINF":160,"CL":161,"CLF":162,"CLH":163,"CLX":164,"CMC":165,"CMCSA":166,"CME":167,"CMG":168,"CMI":169,"CMS":170,"CNC":171,"CNM":172,"CNO":173,"CNX":174,"COF":175,"COHR":176,"COIN":177,"COKE":178,"COLB":179,"COP":180,"COR":181,"CORT":182,"COST":183,"CPRT":184,"CPT":185,"CR":186,"CRH":187,"CRM":188,"CROX":189,"CRS":190,"CRUS":191,"CRWD":192,"CSCO":193,"CSGP":194,"CSL":195,"CSX":196,"CTAS":197,"CTRE":198,"CTSH":199,"CTVA":200,"CUBE":201,"CUZ":202,"CVLT":203,"CVNA":204,"CVS":205,"CVX":206,"D":207,"DAL":208,"DAR":209,"DASH":210,"DBX":211,"DD":212,"DDOG":213,"DE":214,"DECK":215,"DELL":216,"DG":217,"DGX":218,"DHI":219,"DHR":220,"DINO":221,"DIS":222,"DKS":223,"DLB":224,"DLR":225,"DLTR":226,"DOC":227,"DOCN":228,"DOCS":229,"DOCU":230,"DOV":231,"DOW":232,"DPZ":233,"DRI":234,"DT":235,"DTE":236,"DUK":237,"DUOL":238,"DVA":239,"DVN":240,"DXCM":241,"DY":242,"EAT":243,"EBAY":244,"ECHO":245,"ECL":246,"ED":247,"EEFT":248,"EFX":249,"EGP":250,"EHC":251,"EIX":252,"EL":253,"ELAN":254,"ELF":255,"ELS":256,"ELV":257,"EME":258,"EMR":259,"ENS":260,"ENSG":261,"ENTG":262,"EOG":263,"EPR":264,"EQH":265,"EQIX":266,"EQT":267,"ERIE":268,"ES":269,"ESAB":270,"ESS":271,"ETN":272,"ETR":273,"EW":274,"EWBC":275,"EXC":276,"EXE":277,"EXEL":278,"EXLS":279,"EXP":280,"EXPD":281,"EXPE":282,"EXR":283,"F":284,"FAF":285,"FANG":286,"FAST":287,"FBIN":288,"FCN":289,"FCX":290,"FDS":291,"FDX":292,"FE":293,"FERG":294,"FFIV":295,"FHI":296,"FHN":297,"FICO":298,"FIS":299,"FISV":300,"FITB":301,"FIVE":302,"FIX":303,"FLEX":304,"FLR":305,"FNB":306,"FND":307,"FNF":308,"FORM":309,"FOUR":310,"FOX":311,"FR":312,"FRT":313,"FSLR":314,"FTI":315,"FTNT":316,"FTV":317,"G":318,"GAP":319,"GATX":320,"GD":321,"GDDY":322,"GE":323,"GEHC":324,"GEN":325,"GEV":326,"GGG":327,"GHC":328,"GILD":329,"GIS":330,"GL":331,"GLPI":332,"GLW":333,"GM":334,"GME":335,"GMED":336,"GNRC":337,"GNTX":338,"GOOG":339,"GOOGL":340,"GPC":341,"GPK":342,"GPN":343,"GRMN":344,"GS":345,"GWRE":346,"GXO":347,"H":348,"HAL":349,"HALO":350,"HAS":351,"HCA":352,"HD":353,"HIG":354,"HII":355,"HIMS":356,"HL":357,"HLNE":358,"HLT":359,"HOG":360,"HOMB":361,"HON":362,"HOOD":363,"HPE":364,"HPQ":365,"HQY":366,"HR":367,"HRB":368,"HRL":369,"HST":370,"HSY":371,"HUBB":372,"HUBS":373,"HUM":374,"HWC":375,"HWM":376,"HXL":377,"IBKR":378,"IBM":379,"IBOC":380,"ICE":381,"IDCC":382,"IESC":383,"IEX":384,"IFF":385,"ILMN":386,"INCY":387,"INTC":388,"INTU":389,"INVH":390,"IP":391,"IPGP":392,"IQV":393,"IRM":394,"IRT":395,"ISRG":396,"ITT":397,"ITW":398,"IVZ":399,"J":400,"JBHT":401,"JBL":402,"JCI":403,"JLL":404,"JNJ":405,"JPM":406,"KBH":407,"KBR":408,"KD":409,"KDP":410,"KEX":411,"KEY":412,"KEYS":413,"KHC":414,"KIM":415,"KKR":416,"KLAC":417,"KMB":418,"KMI":419,"KNX":420,"KO":421,"KR":422,"KRC":423,"KRG":424,"KRYS":425,"KTOS":426,"L":427,"LAD":428,"LAMR":429,"LDOS":430,"LEA":431,"LECO":432,"LEN":433,"LFUS":434,"LH":435,"LHX":436,"LII":437,"LIN":438,"LITE":439,"LLY":440,"LMT":441,"LNT":442,"LNTH":443,"LOPE":444,"LOW":445,"LPX":446,"LRCX":447,"LSCC":448,"LSTR":449,"LULU":450,"LUV":451,"LVS":452,"LYB":453,"LYV":454,"M":455,"MA":456,"MANH":457,"MAR":458,"MAT":459,"MCD":460,"MCHP":461,"MCK":462,"MCO":463,"MDLZ":464,"MDT":465,"MEDP":466,"MELI":467,"MET":468,"META":469,"MGM":470,"MKC":471,"MKSI":472,"MLI":473,"MLM":474,"MMM":475,"MMS":476,"MNST":477,"MO":478,"MOH":479,"MORN":480,"MOS":481,"MP":482,"MPC":483,"MRK":484,"MRNA":485,"MRVL":486,"MS":487,"MSA":488,"MSCI":489,"MSFT":490,"MSI":491,"MSM":492,"MSTR":493,"MTB":494,"MTD":495,"MTDR":496,"MTN":497,"MTSI":498,"MTZ":499,"MU":500,"NCLH":501,"NDAQ":502,"NDSN":503,"NEE":504,"NEM":505,"NEU":506,"NFLX":507,"NI":508,"NKE":509,"NLY":510,"NNN":511,"NOC":512,"NOV":513,"NOVT":514,"NOW":515,"NRG":516,"NSC":517,"NTAP":518,"NTNX":519,"NTRS":520,"NUE":521,"NVDA":522,"NVST":523,"NVT":524,"NWE":525,"NWS":526,"NWSA":527,"NXPI":528,"NXST":529,"O":530,"OC":531,"ODFL":532,"OGE":533,"OGS":534,"OHI":535,"OKE":536,"OKTA":537,"OLED":538,"OLLI":539,"OMC":540,"ON":541,"ONB":542,"OPCH":543,"ORA":544,"ORCL":545,"ORI":546,"ORLY":547,"OSK":548,"OTIS":549,"OVV":550,"OXY":551,"OZK":552,"PAG":553,"PANW":554,"PATH":555,"PAYX":556,"PBF":557,"PCAR":558,"PCG":559,"PDD":560,"PEG":561,"PEGA":562,"PEN":563,"PEP":564,"PFE":565,"PFG":566,"PG":567,"PGR":568,"PH":569,"PHM":570,"PII":571,"PINS":572,"PKG":573,"PLD":574,"PLNT":575,"PLTR":576,"PM":577,"PNC":578,"PNW":579,"PODD":580,"POR":581,"POST":582,"PPG":583,"PPL":584,"PR":585,"PRI":586,"PRU":587,"PSN":588,"PSX":589,"PVH":590,"PYPL":591,"QCOM":592,"QLYS":593,"RBA":594,"RBC":595,"RCL":596,"RDDT":597,"REG":598,"REGN":599,"REXR":600,"RF":601,"RGA":602,"RGEN":603,"RGLD":604,"RH":605,"RJF":606,"RL":607,"RMBS":608,"RMD":609,"RNR":610,"ROIV":611,"ROK":612,"ROL":613,"ROP":614,"ROST":615,"RPM":616,"RRC":617,"RS":618,"RSG":619,"RTX":620,"RYAN":621,"RYN":622,"SAIC":623,"SBAC":624,"SBUX":625,"SCHW":626,"SCI":627,"SF":628,"SFM":629,"SHC":630,"SHOP":631,"SHW":632,"SIGI":633,"SIRI":634,"SITM":635,"SJM":636,"SLAB":637,"SLB":638,"SLGN":639,"SMCI":640,"SMG":641,"SMTC":642,"SNA":643,"SNPS":644,"SO":645,"SOLV":646,"SON":647,"SPG":648,"SPGI":649,"SRE":650,"SSB":651,"ST":652,"STAG":653,"STE":654,"STLD":655,"STT":656,"STX":657,"STZ":658,"SWK":659,"SWKS":660,"SYF":661,"SYK":662,"SYNA":663,"SYY":664,"T":665,"TDG":666,"TDY":667,"TEAM":668,"TECH":669,"TEL":670,"TER":671,"TFC":672,"TGT":673,"THC":674,"THO":675,"TJX":676,"TLN":677,"TMO":678,"TMUS":679,"TOL":680,"TOST":681,"TPL":682,"TROW":683,"TRV":684,"TSCO":685,"TSLA":686,"TSN":687,"TT":688,"TTC":689,"TTWO":690,"TWLO":691,"TXN":692,"TXNM":693,"TXRH":694,"TXT":695,"UAL":696,"UBER":697,"UGI":698,"UHS":699,"ULTA":700,"UMBF":701,"UNH":702,"UNP":703,"UPS":704,"USB":705,"USFD":706,"V":707,"VAL":708,"VC":709,"VEEV":710,"VFC":711,"VICI":712,"VICR":713,"VLO":714,"VLY":715,"VMI":716,"VNOM":717,"VRSK":718,"VRT":719,"VRTX":720,"VST":721,"VTRS":722,"VVV":723,"VZ":724,"WAB":725,"WAL":726,"WCC":727,"WDAY":728,"WDC":729,"WEC":730,"WELL":731,"WEX":732,"WFC":733,"WFRD":734,"WHR":735,"WING":736,"WM":737,"WMB":738,"WMT":739,"WRB":740,"WSM":741,"WST":742,"WTFC":743,"WTRG":744,"WTS":745,"WWD":746,"WYNN":747,"XOM":748,"XPO":749,"XYL":750,"XYZ":751,"YETI":752,"ZBH":753,"ZION":754,"ZS":755,"ZTS":756}};
+{ const im = new Image(); im.onerror = () => document.documentElement.classList.add("nologo"); im.src = "logos.webp"; }
+function logoHtml(sym, label, sz) {
+  const i = sym ? LOGO.idx[sym] : undefined, txt = String(label || sym || "?");
+  const ini = (/\s/.test(txt.trim()) ? txt.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("") : txt.replace(/[^A-Za-z0-9]/g, "").slice(0, 2)).toUpperCase() || "?";
+  const base = `width:${sz}px;height:${sz}px;font-size:${Math.round(sz * .4)}px`;
+  if (i == null) return `<span class="logo" style="${base}" aria-hidden="true">${esc(ini)}</span>`;
+  const c = i % LOGO.cols, r = Math.floor(i / LOGO.cols);
+  return `<span class="logo img" style="${base};background-size:${LOGO.cols * 100}% ${LOGO.rows * 100}%;background-position:${(c * 100 / (LOGO.cols - 1)).toFixed(3)}% ${(r * 100 / (LOGO.rows - 1)).toFixed(3)}%" aria-hidden="true">${esc(ini)}</span>`;
+}
+function cardHtml(r, key) {
+  const st = r.sh ? r.sh.status : "na";
+  const chg = isNum(r.chg) ? `<small class="${r.chg >= 0 ? "up" : "down"}">${r.chg >= 0 ? "+" : ""}${(r.chg * 100).toFixed(2)}%</small>` : "";
+  const shl = r.sh && r.sh.sc ? "SC: " + ({ pass: "Compliant", fail: "Not compliant", na: "Unknown" })[st] : "Shariah: " + SHL[st];
+  return `<article class="card" data-s="${esc(key || r.s)}" tabindex="0" aria-label="${esc(r.s)} ${esc(r.n)}">
+        <div class="top"><div><div class="tk">${logoHtml(r.my ? null : r.s, r.s, 24)}${esc(r.s)}</div><div class="nm" title="${esc(r.n)}">${esc(r.n || r.sub)}</div></div><div class="px num">${fUsd(r.price)}${chg}</div></div>
+        <div class="mid">${flake(r.hasFund ? r.score : null, 132, false)}</div>
+        <div class="tgt"><span>Analyst target <b class="num">${fUsd(r.tp)}</b></span><span class="num ${isNum(r.upside) ? (r.upside >= 0 ? "up" : "down") : "muted"}" style="font-weight:800">${isNum(r.upside) ? (r.upside >= 0 ? "+" : "") + fPct(r.upside, 0) : "–"}</span></div>
+        <div class="foot">${valTag(r)}${r.hasFund ? `<span class="badge"><i style="background:${scoreColor(r.total)}"></i>${r.total}/30</span>` : ""}</div>
+        <div class="stats"><div>Mkt cap<b class="num">${fBig(r.mcap)}</b></div><div>P/E<b class="num">${fX(r.pe)}</b></div><div>Yield<b class="num">${r.yld ? fPct(r.yld, 1) : "–"}</b></div></div>
+        <div class="foot"><span class="muted">${esc(r.my && r.my.manualPx ? "Price " + (r.my.pxAsOf || "") : r.sec)}</span><span class="pill ${st}">${shl}</span></div>
+      </article>`;
+}
+
+/* ---------- Bursa Malaysia via Moomoo: Shariah-compliant shares plus stocks Claude saved earlier ---------- */
+const MM = "Moomoo";
+const MYM = { u: [], byCode: {}, byS: {}, snaps: {}, funds: {}, secs: [], curated: {}, loaded: false, loading: false, pxAt: null, err: null };
+state.myRows = []; state.myCtx = { sector: {} };
+const MY_SEC = {
+  "Banking": "Financials", "Insurance": "Financials", "Other Financials": "Financials",
+  "Property": "Real Estate", "Real Estate Investment Trusts": "Real Estate",
+  "Electricity": "Utilities", "Renewable Energy Electricity": "Utilities", "Gas, Water & Multi-Utilities": "Utilities",
+  "Energy, Infrastructure, Equipment & Services": "Energy", "Other Energy Resources": "Energy", "Oil & Gas Producers": "Energy", "Renewable Energy": "Energy",
+  "Software": "Information Technology", "Semiconductors": "Information Technology", "Technology Equipment": "Information Technology", "Digital Services": "Information Technology", "Telecommunications Equipment": "Information Technology",
+  "Media": "Communication Services", "Telecommunications Service Providers": "Communication Services",
+  "Health Care Equipment & Services": "Health Care", "Health Care Providers": "Health Care", "Pharmaceuticals": "Health Care",
+  "Food & Beverages": "Consumer Staples", "Agricultural Products": "Consumer Staples", "Plantation": "Consumer Staples",
+  "Personal Goods": "Consumer Discretionary", "Automotive": "Consumer Discretionary", "Auto Parts": "Consumer Discretionary", "Retailers": "Consumer Discretionary",
+  "Travel, Leisure & Hospitality": "Consumer Discretionary", "Household Goods": "Consumer Discretionary", "Consumer Services": "Consumer Discretionary",
+  "Diversified Industrials": "Industrials", "Transportation Equipment": "Industrials", "Transportation & Logistics Services": "Industrials", "Industrial Services": "Industrials",
+  "Construction": "Industrials", "Industrial Engineering": "Industrials", "Industrial Materials, Components & Equipment": "Industrials", "Packaging Materials": "Industrials", "Business Trust": "Industrials",
+  "Metals": "Materials", "Chemicals": "Materials", "Wood & Wood Products": "Materials", "Building Materials": "Materials",
+};
+const BOARDS = [["BMS.LIST9002", 1], ["BMS.LIST9003", 2], ["BMS.LIST9004", 4]];
+const SC_YES = { status: "compliant", note: "On the Securities Commission Malaysia's Shariah-compliant list (Moomoo's Shariah flag)." };
+const SC_NO = { status: "non-compliant", note: "Not on the Securities Commission Malaysia's Shariah-compliant list, going by Moomoo's Shariah flag." };
+const WEEK = { staleTime: 7 * 86400000, gcTime: 7 * 86400000 };
+const codeOf = c => { const m = /^BMS\.(\d{4})$/.exec(String(c || "")); return m ? m[1] : null; };
+const fixSub = s => String(s || "").replace("Houshold", "Household");
+function errTextS(e, srv) { return errText(e).replace(/Webull/g, srv); }
+
+/* Moomoo caps each tool at roughly 30 calls per 30 seconds, so the page keeps under 25 per tool per window
+   and waits for a free slot instead of being refused. A refused or dropped call still waits and tries again. */
+const MM_WIN = window.__MMWIN || 60000, MM_MAX = 27, mmLog = {}, mmBlock = {};
+async function mmSlot(tool) {
+  const log = mmLog[tool] || (mmLog[tool] = []);
+  for (;;) {
+    const now = Date.now();
+    if (mmBlock[tool] > now) { await sleep(mmBlock[tool] - now); continue; } // Moomoo said "retry after": every caller waits it out
+    while (log.length && now - log[0] >= MM_WIN) log.shift();
+    if (log.length < MM_MAX) { log.push(now); return; }
+    await sleep(MM_WIN - (now - log[0]) + 100);
+  }
+}
+/* Errors from Moomoo are kept (last 40) and saved to meta/mydiag so they can be checked from chat. */
+const MYDIAG = [];
+function mmDiag(tool, input, e, extra) {
+  MYDIAG.push(Object.assign({ at: new Date().toISOString(), tool, sym: input && (input.symbol || input.plate_code) || "", code: e && e.code || "", msg: String((e && e.message) || "").slice(0, 300),
+    retryable: !!(e && e.retryable), result: e && e.result ? JSON.stringify(e.result).slice(0, 300) : "" }, extra || {}));
+  if (MYDIAG.length > 40) MYDIAG.shift();
+  mmDiagSave();
+}
+let mmDiagTimer = null;
+function mmDiagSave(now) {
+  if (!state.db) return;
+  const go = () => { mmDiagTimer = null; state.db.doc("meta/mydiag").set({ t: Date.now(), ua: navigator.userAgent.slice(0, 120), errs: MYDIAG.slice() }).catch(() => {}); };
+  if (now) { clearTimeout(mmDiagTimer); go(); } else if (!mmDiagTimer) mmDiagTimer = setTimeout(go, 3000);
+}
+function pxNote(t) { if (state.running && MARKET === "MY") { const el = $("progTxt"); if (el && !el.textContent.includes("waiting")) el.textContent += " · " + t; } }
+async function mmCall(tool, input, cache) {
+  const wait = a => sleep(a === 0 ? 4000 : MM_WIN + 1000 + Math.random() * 1000);
+  for (let attempt = 0; ; attempt++) {
+    let p;
+    await mmSlot(tool);
+    try { p = await call(tool, input, cache, MM); }
+    catch (e) { mmDiag(tool, input, e, { attempt }); if (FATAL.has(e.code) || attempt >= 3) throw e; await wait(attempt); continue; }
+    if (typeof p === "string") { try { p = JSON.parse(p); } catch (e) {} }
+    if (p && typeof p === "object" && p.ret_code != null && +p.ret_code !== 0) {
+      const msg = (p.error && p.error.message) || p.ret_msg || "Moomoo returned an error";
+      mmDiag(tool, input, { code: "ret_" + p.ret_code, message: msg }, { attempt });
+      if (+p.ret_code === -11 || /too many|frequen/i.test(msg)) { // throttled: honour Moomoo's wait for every caller, then try again
+        const sec = +((/retry after (\d+)/i.exec(msg) || [])[1]) || 60;
+        mmBlock[tool] = Math.max(mmBlock[tool] || 0, Date.now() + (sec + 3) * (window.__MMWIN ? 50 : 1000));
+        mmLog[tool] = [];
+        if (attempt < 12) { pxNote("Moomoo asked the page to slow down; waiting " + (sec + 3) + "s"); continue; }
+      }
+      if (attempt < 3 && /rate|limit|busy|timeout|try again/i.test(msg)) { await wait(attempt); continue; }
+      const e = new Error(msg); e.code = "tool_error"; e.mm = p.error && p.error.code; throw e;
+    }
+    return p || {};
+  }
+}
+/* One value per retrieve column: sval for text, ival (scaled integer) for numbers. */
+function rv(x) {
+  const o = x && (x.basic_property_result || x.simple_property_result || x.cumulative_property_result || x.featured_property_result || x.financial_property_result);
+  if (!o) return null;
+  if (o.res && o.res.sval != null) return o.res.sval;
+  if (o.res && o.res.ival != null) return o.res.ival;
+  return o.value ?? null;
+}
+async function screenAll(screen, retrieve, cache) {
+  const out = []; let key = "";
+  for (let i = 0; i < 12; i++) {
+    const p = await mmCall("quote_stock_screen", { screen_queries: screen, retrieve_queries: retrieve, limit: 300, next_key: key }, cache);
+    const d = p.data || {}; (d.items || []).forEach(x => out.push(x));
+    const pg = p.pagination || d.pagination || {};
+    if (!pg.has_more || pg.next_key == null || String(pg.next_key) === "-1" || String(pg.next_key) === key) break;
+    key = String(pg.next_key);
+  }
+  return out;
+}
+async function plateMembers(plate) {
+  const out = []; let key = "";
+  for (let i = 0; i < 8; i++) {
+    const p = await mmCall("quote_plate_stock", { plate_code: plate, limit: 500, next_key: key }, WEEK);
+    const d = p.data || {}; (d.stock_list || []).forEach(x => { const c = codeOf(x.code); if (c) out.push(c); });
+    const pg = p.pagination || d.pagination || {};
+    if (!pg.has_more || pg.next_key == null || String(pg.next_key) === "-1" || String(pg.next_key) === key) break;
+    key = String(pg.next_key);
+  }
+  return out;
+}
+async function pool(jobs, n, gap) {
+  let fatal = null, failed = 0; const q = jobs.slice();
+  async function w() { while (q.length && !fatal) { const j = q.shift(); try { await j(); } catch (e) { if (FATAL.has(e.code)) fatal = e; else failed++; } if (gap) await sleep(gap); } }
+  await Promise.all(Array.from({ length: n }, w));
+  if (fatal) throw fatal;
+  return failed;
+}
+/* The stock list: Moomoo's Shariah-compliant Bursa shares, each with its Bursa industry and board. Saved for a week. */
+async function buildBursa() {
+  pxStatus("MY", "busy", "building the Bursa list…");
+  const sh = await screenAll([{ simple_field_query: { simple_field: 1, screen_value_list: [8] } }, { simple_field_query: { simple_field: 10, screen_value_list: [1] } }],
+    [{ basic_property: { name: 1101 } }, { basic_property: { name: 1102 } }], { staleTime: 0, gcTime: 86400000, refresh: true });
+  const names = {}, isSh = {};
+  sh.forEach(it => { const c = codeOf(it.code); if (c) { names[c] = it.name || rv((it.results || [])[1]) || c; isSh[c] = 1; } });
+  if (!Object.keys(names).length) { const e = new Error("Moomoo returned no Bursa stocks"); e.code = "upstream_error"; throw e; }
+  Object.values(MYM.curated).forEach(d => { if (d.code && !names[d.code]) names[d.code] = d.s || d.code; });
+  const subOf = {}, boardOf = {};
+  let plates = [];
+  try { const p = await mmCall("quote_plate_list", { market: "MY", plate_class: "INDUSTRY" }, WEEK); plates = (p.data && p.data.plate_list) || []; } catch (e) { if (FATAL.has(e.code)) throw e; }
+  const jobs = plates.map(pl => async () => { (await plateMembers(pl.code)).forEach(c => { if (!subOf[c]) subOf[c] = fixSub(pl.plate_name); }); })
+    .concat(BOARDS.map(([pc, bit]) => async () => { (await plateMembers(pc)).forEach(c => { boardOf[c] = bit; }); }));
+  const failed = await pool(jobs, 2, 250);
+  // a partial list (some industries or boards missing) is kept, but rebuilt the next day instead of next week
+  const doc = { t: failed ? Date.now() - 6 * 86400000 : Date.now(), v: 2, partial: failed, u: Object.keys(names).sort().map(c => [c, names[c], subOf[c] || "", boardOf[c] || 0, isSh[c] || 0]) };
+  if (state.db) state.db.doc("meta/bursa").set(doc).catch(() => {});
+  return doc;
+}
+function setMyUniverse(base) {
+  const U = [], byCode = {}, byS = {};
+  const add = (code, name, sub, board, sh) => {
+    if (byCode[code]) return byCode[code];
+    let s = String(name || code).toUpperCase().trim(); if (byS[s]) s = s + "." + code;
+    const u = { s, code, n: "", sub: sub || "Unclassified", sec: sub ? (MY_SEC[sub] || "Other") : "Unclassified", ix: board || 0, pxCur: "MYR", sc: sh ? SC_YES : SC_NO };
+    U.push(u); byCode[code] = u; byS[s] = u; return u;
+  };
+  ((base && Array.isArray(base.u)) ? base.u : []).forEach(r => add(r[0], r[1], r[2], r[3], r[4]));
+  Object.values(MYM.curated).forEach(d => {
+    if (!d.code) return;
+    const u = byCode[d.code] || add(d.code, d.s, d.sub, 0, 0);
+    u.ix |= 8; if (d.sc) u.sc = d.sc; if (d.n) u.n = d.n;
+    if (u.sub === "Unclassified" && d.sub) { u.sub = d.sub; u.sec = d.sec || u.sec; }
+  });
+  U.forEach(u => { if (!u.ix) u.ix = 1; }); // board unknown: count it with the Main Market
+  MYM.u = U; MYM.byCode = byCode; MYM.byS = byS;
+  MYM.secs = [...new Set(U.map(u => u.sec))].sort((a, b) => a === "Unclassified" ? 1 : b === "Unclassified" ? -1 : a === "Other" ? 1 : b === "Other" ? -1 : a.localeCompare(b));
+}
+async function loadMarketMY(force) {
+  if (MYM.loading) return; MYM.loading = true; MYM.err = null;
+  try {
+    let base = null, fdocs = [];
+    if (state.db) {
+      try {
+        const [qs, fq, meta] = await Promise.all([state.db.collection("my").get(), state.db.collection("fundmy").where("c", ">=", "").limit(1000).get(), state.db.doc("meta/bursa").get()]);
+        qs.docs.forEach(d => { const v = d.data(); if (v && v.code) MYM.curated[v.code] = v; });
+        fdocs = fq.docs.map(d => d.data()).filter(v => v && v.c);
+        base = meta.exists ? meta.data() : null;
+      } catch (e) { banner("Couldn't read the saved Bursa data (" + (e.code || "error") + "). Prices still load from Moomoo.", "warn"); }
+    }
+    const old = !base || !Array.isArray(base.u) || !base.u.length || (base.v || 1) < 2 || (Date.now() - (base.t || 0)) > 7 * 86400000;
+    if ((old || force) && state.mcp) {
+      try { base = await buildBursa(); }
+      catch (e) {
+        const btn = { label: e.code === "approval_required" ? "Allow Moomoo" : "Try again", fn: () => { banner(); MYM.loaded = false; loadMarketMY(true); } };
+        if (base && base.u && base.u.length) banner("Couldn't refresh the Bursa list from Moomoo, so the saved list is shown. " + errTextS(e, MM), "warn", btn);
+        else { MYM.err = errTextS(e, MM); banner(MYM.err, "err", FATAL.has(e.code) && e.code !== "approval_required" ? null : btn); }
+        pxStatus("MY", "err", "unavailable");
+      }
+    }
+    setMyUniverse(base);
+    fdocs.forEach(d => { const u = MYM.byCode[d.c]; if (u) MYM.funds[u.s] = d; });
+    MYM.loaded = true;
+    if (MARKET === "MY") { buildSectorChips(); updateFdStatus(); }
+    recompute();
+    if (state.mcp && !MYM.err) await loadPricesMY(false);
+  } finally { MYM.loading = false; if (MARKET === "MY") updateFdStatus(); }
+}
+const PX_FIELDS = [{ basic_property: { name: 1101 } }, { simple_property: { name: 2201 } }, { simple_property: { name: 2301 } }, { simple_property: { name: 2303 } },
+  { simple_property: { name: 2304 } }, { simple_property: { name: 2305 } }, { cumulative_property: { name: 3102, days: 1 } }, { featured_property: { name: 5403 } }, { featured_property: { name: 5401 } }];
+/* Prices for every Bursa share in a few screener pages (Moomoo's Bursa feed on this account is delayed, about 15 minutes). */
+async function loadPricesMY(force) {
+  if (!state.mcp || !MYM.u.length) return;
+  pxStatus("MY", "busy", "loading…"); if (MARKET === "MY") $("btnPx").disabled = true;
+  const cache = force ? { staleTime: 0, gcTime: 86400000, refresh: true } : { staleTime: 5 * 60000, gcTime: 86400000 };
+  try {
+    const items = await screenAll([{ simple_field_query: { simple_field: 1, screen_value_list: [8] } }], PX_FIELDS, cache);
+    let ok = 0;
+    items.forEach(it => {
+      const c = codeOf(it.code), u = c && MYM.byCode[c]; if (!u) return;
+      const v = (it.results || []).map(rv), n = i => { const x = v[i]; if (x == null || x === "") return null; const k = +x; return Number.isFinite(k) ? k : null; };
+      const price = n(1) != null ? n(1) / 1e3 : null; if (!(price > 0)) return;
+      const mcap = n(2) != null ? n(2) / 1e3 : null, pe = n(3) != null ? n(3) / 1e5 : null, tp = n(7) != null ? n(7) / 1e9 : null;
+      MYM.snaps[u.s] = { price, change_ratio: n(6) != null ? n(6) / 1e5 : null, market_value: mcap, total_shares: mcap > 0 ? mcap / price : null,
+        eps_ttm: pe ? price / pe : null, pb_ratio: n(4) != null ? n(4) / 1e5 : null, yield: n(5) != null ? n(5) / 1e5 : 0,
+        tp: tp > 0 ? { mean: tp, cur: "MYR" } : null, rating: n(8) != null ? n(8) / 1e3 : null };
+      ok++;
+    });
+    MYM.pxAt = Date.now();
+    pxStatus("MY", ok ? "ok" : "err", ok ? ok + " Bursa quotes · " + ago(MYM.pxAt) + " · delayed" : "no Bursa quotes");
+  } catch (e) {
+    pxStatus("MY", "err", "unavailable");
+    if (MARKET === "MY") banner(errTextS(e, MM), "err", FATAL.has(e.code) && e.code !== "approval_required" ? null : { label: e.code === "approval_required" ? "Allow Moomoo" : "Try again", fn: () => { banner(); loadPricesMY(true); } });
+  }
+  if (MARKET === "MY") $("btnPx").disabled = false;
+  recompute();
+}
+/* Moomoo statements → the same field names the Webull statements use, so the tables and the model read both. */
+function mmRows(p, kind) {
+  const reps = (p && p.data && p.data.report_list) || [];
+  return reps.map(rep => {
+    const it = {};
+    (rep.item_list || []).forEach(x => { const k = String(x.display_name || "").replace(/^-+/, "").trim().toLowerCase(); if (!(k in it) && x.data != null) it[k] = +x.data; });
+    const g = (...ns) => { for (const n of ns) { const v = it[n.toLowerCase()]; if (v != null && Number.isFinite(v)) return v; } return null; };
+    const q = /Q(\d)/.exec(String(rep.period_text || ""));
+    const r = { fiscal_year: rep.fiscal_year, fiscal_period: q ? +q[1] : 4, end_date: rep.date_time ? new Date(+rep.date_time + 8 * 3600e3).toISOString().slice(0, 10) : null, currency: rep.currency_code || "MYR" };
+    if (kind === "inc") Object.assign(r, {
+      total_revenue: g("Total Operating Revenue", "Total Revenue as Reported", "Total Revenue", "Operating Revenue"), cost_of_revenue: g("Cost of Revenue"), gross_profit: g("Gross Profit"),
+      opex: g("Operating Expense"), rnd_exp: g("Research and Development Expenses", "Research & Development Expense", "Research and Development"), sga_exp: g("Selling and Admin Expenses"),
+      op_income: g("Operating Profit"), other_net_income: g("Other Income (Expense)"), ebt: g("Pretax Profit"), income_tax: g("Tax"),
+      net_income: g("Net Income to Parent Company", "Net Profit"), ni_common_excl_extra: g("Net Income to Common Stockholders", "Net Income to Parent Company", "Net Profit"),
+      diluted_eps_excl_extra: g("Diluted EPS", "Basic EPS"), dps: g("Dividend Per Share") });
+    else if (kind === "bs") {
+      const sd = g("Current Debt and Capital Lease Obligation"), ld = g("Long Term Debt and Capital Lease Obligation");
+      const fl = g("Current Financial Liabilities"), nfl = g("Non-Current Financial Liabilities");
+      Object.assign(r, {
+        total_assets: g("Total Assets"), total_cur_assets: g("Total Current Assets"), cash_st_invest: g("Cash and Cash Equivalents & Short-Term Investments", "Cash and Cash Equivalents"),
+        total_recv_net: g("Receivables"), total_inv: g("Inventory"), total_non_cur_assets: g("Total Non-Current Assets"), ppe_net: g("Net PPE"),
+        intangibles_net: g("Goodwill and Other Intangible Assets"), lt_invest: g("Investments and Advances"), total_liab: g("Total Liabilities"),
+        total_cur_liab: g("Total Current Liabilities"), ap: g("Accounts Payable", "Payables"), total_non_cur_liab: g("Total Non-Current Liabilities"),
+        lt_debt: ld, total_debt: sd != null || ld != null ? (sd || 0) + (ld || 0) : fl != null || nfl != null ? (fl || 0) + (nfl || 0) : null,
+        total_equity: g("Stockholders' Equity", "Total Equity"), retained_earnings: g("Retained Earnings") });
+    } else Object.assign(r, {
+      cfo: g("Operating Cash Flow"), net_income: g("Net Profit Before Non-Cash Adjustment"), dna: g("Depreciation and Amortization"), wc_change: g("Change in Working Capital"),
+      cfi: g("Net cash flow from investing", "Investing Cash Flow"), capex: g("Net PPE Purchase and Sale", "Purchase of PPE", "Capital Expenditure"),
+      cff: g("Financing Cash Flow"), total_cash_dividends_paid: g("Cash Dividends Paid"), net_stock_iss_ret: g("Net Common Stock Issuance", "Net Issuance Payments of Common Stock"),
+      net_debt_iss_ret: g("Net Issuance Payments of Debt"), net_change_cash: g("Net Change in Cash") });
+    return r;
+  });
+}
+async function fetchFundMY(u) {
+  const sym = "BMS." + u.code, cache = { staleTime: 6 * 86400000, gcTime: 7 * 86400000 };
+  const q = (t, f) => mmCall("quote_financials_statements", { symbol: sym, statement_type: t, financial_type: f, limit: 5 }, cache);
+  let bsQ = true;
+  const jobs = {
+    inc: q(1, 7).then(p => mmRows(p, "inc")),
+    bs: q(2, 9).then(p => { const r = mmRows(p, "bs"); if (r.length) return r; bsQ = false; return q(2, 7).then(p2 => mmRows(p2, "bs")); }),
+    cf: q(3, 7).then(p => mmRows(p, "cf")),
+  };
+  const keys = Object.keys(jobs), out = await Promise.allSettled(keys.map(k => jobs[k]));
+  const raw = { t: Date.now(), errs: {} }; let fatal = null, okCount = 0;
+  out.forEach((r, i) => { const k = keys[i]; if (r.status === "fulfilled") { raw[k] = r.value; okCount++; } else { raw.errs[k] = r.reason && r.reason.code || "error"; if (r.reason && FATAL.has(r.reason.code)) fatal = r.reason; } });
+  if (fatal) throw fatal;
+  if (!okCount) { const e = out[0].reason || {}; const err = new Error(e.message || "Moomoo returned nothing"); err.code = e.code || "upstream_error"; err.allFailed = true; throw err; }
+  const doc = Engine.normalizeFund(u.s, raw), prev = MYM.funds[u.s];
+  doc.c = u.code; if (doc.bs) doc.bsQ = bsQ;
+  if (prev) { Object.keys(raw.errs).forEach(k => { if (prev[k] && !doc[k]) doc[k] = prev[k]; }); if (!doc.cur && prev.cur) doc.cur = prev.cur; }
+  return doc;
+}
+async function loadFinMY(sym, per) {
+  const key = sym + "|" + per; if (finCache[key]) return;
+  const u = MYM.byS[sym.slice(3)]; if (!u) return;
+  const cur = MYM.curated[u.code], fallback = per === "ANNUAL" && cur && cur.fin;
+  if (!state.mcp) { if (fallback) { finCache[key] = { data: cur.fin, errs: {}, saved: true }; if (state.sel === sym) renderFin(); } return; }
+  finCache[key] = { loading: true };
+  const cache = { staleTime: 6 * 86400000, gcTime: 7 * 86400000 }, f = per === "ANNUAL" ? 7 : 9, out = {}, errs = {};
+  await Promise.all([["inc", 1], ["bs", 2], ["cf", 3]].map(async ([k, t]) => {
+    try { out[k] = mmRows(await mmCall("quote_financials_statements", { symbol: "BMS." + u.code, statement_type: t, financial_type: f, limit: 5 }, cache), k); }
+    catch (e) { errs[k] = errTextS(e, MM); }
+  }));
+  let saved = false;
+  if (fallback) ["inc", "bs", "cf"].forEach(k => { if ((!out[k] || !out[k].length) && cur.fin[k] && cur.fin[k].length) { out[k] = cur.fin[k]; delete errs[k]; saved = true; } });
+  finCache[key] = { data: out, errs, saved };
+  if (state.sel === sym) renderFin();
+}
+async function loadProfileMY(r) {
+  const k = "my:" + r.s; if (!state.mcp || profiles[k] || !r.my || r.my.profile) return;
+  try {
+    const p = await mmCall("quote_company_profile", { symbol: "BMS." + r.my.code }, { staleTime: 30 * 86400000, gcTime: 30 * 86400000 });
+    const it = (p.data && p.data.items) || [], get = n => (it.find(x => x.name === n) || {}).value;
+    profiles[k] = { profile: get("Description") || "Moomoo has no company description for this stock." };
+  } catch (e) { profiles[k] = { _err: errTextS(e, MM) }; }
+  if (state.sel === k) { const rr = state.myRows.find(x => x.s === r.s); if (rr) renderDrawer(rr, true); }
+}
+function computeMy() {
+  const U = MYM.u, snaps = {}, funds = {};
+  U.forEach(u => {
+    const cur = MYM.curated[u.code], mf = MYM.funds[u.s];
+    let f = mf || (cur && cur.fund) || null;
+    if (f && mf && cur && cur.fund && cur.fund.fc && !f.fc) f = Object.assign({}, f, { fc: cur.fund.fc }); // Moomoo has no EPS forecasts; keep the one Claude saved
+    funds[u.s] = f; snaps[u.s] = MYM.snaps[u.s] || (cur && cur.px) || null;
+  });
+  const out = Engine.computeAll(U, snaps, funds, set);
+  out.ctx.mLbl = "Bursa median"; out.ctx.sLbl = "sector median";
+  out.rows.forEach(r => Engine.scoreStock(r, out.ctx, set)); // rerun so the checklist names the Bursa median
+  out.rows.forEach(r => {
+    const u = MYM.byS[r.s], cur = MYM.curated[u.code];
+    r.code = u.code; if (!r.n && cur && cur.n) r.n = cur.n;
+    r.my = { code: u.code, profile: cur && cur.profile, notes: (cur && cur.notes) || [], src: (cur && cur.src) || [], asOf: cur && cur.asOf, fund: funds[r.s] || {},
+      usesCurFund: !MYM.funds[r.s] && !!(cur && cur.fund), manualPx: !MYM.snaps[r.s] && !!(cur && cur.px), pxAsOf: cur && cur.px && cur.px.asOf };
+  });
+  state.myRows = out.rows; state.myCtx = out.ctx;
+}
+
+const PHONE_MQ = matchMedia("(max-width:600px)"), isPhone = () => PHONE_MQ.matches;
+function syncTabs(act) {
+  if (!$("tabbar")) return;
+  const hold = VIEW === "hold" && MARKET === "US";
+  $("tUS").setAttribute("aria-pressed", MARKET === "US" && !hold); $("tMY").setAttribute("aria-pressed", MARKET === "MY"); $("tHold").setAttribute("aria-pressed", hold);
+  if (act != null) $("tFiltN").textContent = act ? act + " on" : "none on";
+}
+function mrowHtml(r, key) {
+  const chg = isNum(r.chg) ? `<small class="${r.chg >= 0 ? "up" : "down"}">${r.chg >= 0 ? "+" : ""}${(r.chg * 100).toFixed(2)}%</small>` : "<small>–</small>";
+  const st = r.sh ? r.sh.status : "na";
+  const up = isNum(r.upside) ? `<small>Target <span class="${r.upside >= 0 ? "up" : "down"}" style="font-weight:800">${r.upside >= 0 ? "+" : ""}${fPct(r.upside, 0)}</span></small>` : `<small>${fBig(r.mcap)}</small>`;
+  return `<div class="mrow" data-s="${esc(key || r.s)}" tabindex="0" role="button" aria-label="${esc(r.s)} ${esc(r.n)}">
+    <div>${flake(r.hasFund ? r.score : null, 46, false)}</div>
+    <div style="min-width:0"><div class="tk">${logoHtml(r.my ? null : r.s, r.s, 20)}${esc(r.s)}${r.hasFund ? `<span class="badge"><i style="background:${scoreColor(r.total)}"></i>${r.total}</span>` : ""}</div><div class="nm">${esc(r.n || r.sub)}</div>
+      <div class="mt">${valTag(r)}<span class="pill ${st}">${r.sh && r.sh.sc ? ({ pass: "SC compliant", fail: "Not on SC list", na: "Unknown" })[st] : SHL[st]}</span></div></div>
+    <div class="mr num"><b>${fUsd(r.price)}</b>${chg}${up}</div></div>`;
+}
+function renderTable() {
+  $("medians").textContent = medText();
+  syncTabs();
+  if (VIEW === "hold" && MARKET === "US") return renderHoldings();
+  const my = MARKET === "MY", K = r => my ? "my:" + r.s : r.s;
+  MONEY = my ? "RM" : "$";
+  $("pager").style.display = "";
+  const n = state.filtered.length;
+  $("count").textContent = n.toLocaleString() + (n === 1 ? " company" : " companies");
+  const act = FILTER_IDS.filter(id => { const v = F[id]; return id.startsWith("ix") ? v === false : typeof v === "boolean" ? v : v !== "" && v !== "0" && v != null; }).length + (F.sectors || []).length;
+  const bf = $("btnFilters"); if (bf) bf.textContent = act ? `Filters · ${act}` : "Filters";
+  syncTabs(act);
+  const start = state.page * PAGE, list = state.filtered.slice(start, start + PAGE);
+  const sel = $("sortSel"); if ([...sel.options].some(o => o.value === state.sort.k)) sel.value = state.sort.k;
+  if (my && !MYM.loaded) $("out").innerHTML = `<div class="empty">Loading Bursa stocks from Moomoo…</div>`;
+  else if (my && MYM.err && !state.myRows.length) $("out").innerHTML = `<div class="empty">${esc(MYM.err)}</div>`;
+  else if (!list.length) $("out").innerHTML = `<div class="empty">No companies match these filters. Loosen a filter, or load fundamentals to use the snowflake filters.</div>`;
+  else if (VIEW === "cards") {
+    $("out").innerHTML = `<div class="grid">${list.map(r => cardHtml(r, K(r))).join("")}</div>`;
+  } else if (isPhone()) {
+    $("out").innerHTML = `<div class="mlist">${list.map(r => mrowHtml(r, K(r))).join("")}</div>`;
+  } else {
+    $("out").innerHTML = `<div class="tablewrap"><table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>`;
+    renderHead();
+    $("tbody").innerHTML = list.map(r => {
+      const chg = isNum(r.chg) ? `<span class="${r.chg >= 0 ? "up" : "down"}">${r.chg >= 0 ? "+" : ""}${(r.chg * 100).toFixed(2)}%</span>` : "–";
+      const st = r.sh ? r.sh.status : "na";
+      return `<tr data-s="${esc(K(r))}" tabindex="0">
+        <td><div class="co">${logoHtml(r.my ? null : r.s, r.s, 26)}<div><div class="tk">${esc(r.s)}</div><div class="nm">${esc(r.n || r.sub)}</div></div></div></td>
+        <td class="l"><span style="display:inline-flex;align-items:center;gap:8px">${flake(r.hasFund ? r.score : null, 34, false)}${r.hasFund ? `<span class="badge"><i style="background:${scoreColor(r.total)}"></i>${r.total}</span>` : `<span class="muted" style="font-size:12px">–</span>`}</span></td>
+        <td class="num">${fUsd(r.price)}</td><td class="num">${chg}</td><td class="num">${fBig(r.mcap)}</td><td class="num">${fX(r.pe)}</td>
+        <td class="num">${fUsd(r.tp)}</td><td class="num ${isNum(r.upside) ? (r.upside >= 0 ? "up" : "down") : ""}">${isNum(r.upside) ? (r.upside >= 0 ? "+" : "") + fPct(r.upside, 0) : "–"}</td>
+        <td>${valTag(r)}</td><td class="num">${fPct(r.fcG)}</td><td class="num">${fPct(r.roe, 0)}</td><td class="num">${fPct(r.de, 0)}</td><td class="num">${r.yld ? fPct(r.yld, 2) : "–"}</td>
+        <td class="l"><span class="pill ${st}">${r.sh && r.sh.sc ? ({ pass: "SC compliant", fail: "Not on SC list", na: "Unknown" })[st] : SHL[st]}</span></td></tr>`;
+    }).join("");
+  }
+  const pages = Math.max(1, Math.ceil(n / PAGE));
+  $("pageTxt").textContent = `Page ${state.page + 1} of ${pages}`;
+  $("prev").disabled = state.page === 0; $("next").disabled = state.page >= pages - 1;
+}
+
+
+/* ---------- Financial statements (fetched live per report) ---------- */
+const FIN = {
+  inc: { t: "Income statement", tool: "get_income_statement", rows: [
+    ["Revenue", "total_revenue", "key"], ["Cost of revenue", "cost_of_revenue"], ["Gross profit", "gross_profit", "key"],
+    ["Gross margin", r => ratio(r.gross_profit, r.total_revenue), "pct"],
+    ["Operating expenses", "opex"], ["Research & development", "rnd_exp", "sub"], ["Sales, general & admin", "sga_exp", "sub"],
+    ["Operating income", "op_income", "key"], ["Operating margin", r => ratio(r.op_income, r.total_revenue), "pct"],
+    ["Other income (net)", "other_net_income"], ["Pre-tax income", "ebt"], ["Income tax", "income_tax"],
+    ["Net income", "net_income", "key"], ["Net margin", r => ratio(r.net_income, r.total_revenue), "pct"],
+    ["Diluted EPS", "diluted_eps_excl_extra", "ps"], ["Dividend per share", "dps", "ps"], ["Diluted shares", "diluted_avg_shares", "sh"]] },
+  bs: { t: "Balance sheet", tool: "get_balance_sheet", rows: [
+    ["Total assets", "total_assets", "key"], ["Current assets", "total_cur_assets"], ["Cash & short-term investments", "cash_st_invest", "sub"],
+    ["Receivables", "total_recv_net", "sub"], ["Inventory", "total_inv", "sub"], ["Non-current assets", "total_non_cur_assets"],
+    ["Property, plant & equipment", "ppe_net", "sub"], ["Intangibles", "intangibles_net", "sub"], ["Long-term investments", "lt_invest", "sub"],
+    ["Total liabilities", "total_liab", "key"], ["Current liabilities", "total_cur_liab"], ["Accounts payable", "ap", "sub"],
+    ["Non-current liabilities", "total_non_cur_liab"], ["Total debt", "total_debt", "key"], ["Long-term debt", "lt_debt", "sub"],
+    ["Shareholders' equity", "total_equity", "key"], ["Retained earnings", "retained_earnings", "sub"],
+    ["Debt / equity", r => ratio(r.total_debt, r.total_equity), "pct"], ["Current ratio", r => { const v = ratio(r.total_cur_assets, r.total_cur_liab); return v == null ? null : v; }, "x"],
+    ["Shares outstanding", "common_shares_out", "sh"]] },
+  cf: { t: "Cash flow", tool: "get_cash_flow", rows: [
+    ["Operating cash flow", "cfo", "key"], ["Net income", "net_income", "sub"], ["Depreciation & amortisation", "dna", "sub"],
+    ["Working capital change", "wc_change", "sub"], ["Investing cash flow", "cfi", "key"], ["Capital expenditure", "capex", "sub"],
+    ["Financing cash flow", "cff", "key"], ["Dividends paid", "total_cash_dividends_paid", "sub"], ["Share buybacks / issuance", "net_stock_iss_ret", "sub"],
+    ["Debt repaid / issued", "net_debt_iss_ret", "sub"], ["Net change in cash", "net_change_cash"],
+    ["Free cash flow", r => { const a = Engine.num(r.cfo), b = Engine.num(r.capex); return a == null ? null : a + (b || 0); }, "key"]] },
+};
+function ratio(a, b) { a = Engine.num(a); b = Engine.num(b); return a == null || !b ? null : a / b; }
+const CURSYM = { USD: "$", EUR: "€", CNY: "¥", JPY: "¥", GBP: "£", HKD: "HK$", CAD: "C$", TWD: "NT$", MYR: "RM" };
+function fAmt(v, cur) {
+  if (!isNum(v)) return "–"; const s = CURSYM[cur] || (cur ? cur + " " : "$"), a = Math.abs(v), neg = v < 0 ? "-" : "";
+  return neg + s + (a >= 1e12 ? (a / 1e12).toFixed(2) + "T" : a >= 1e9 ? (a / 1e9).toFixed(2) + "B" : a >= 1e6 ? (a / 1e6).toFixed(1) + "M" : a >= 1e3 ? (a / 1e3).toFixed(0) + "K" : a.toFixed(0));
+}
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function perLabel(r, per) {
+  if (per === "ANNUAL") return "FY" + r.fiscal_year;
+  const d = String(r.end_date || ""); if (d.length >= 7) return MON[+d.slice(5, 7) - 1] + " '" + d.slice(2, 4);
+  return "Q" + r.fiscal_period + " FY" + String(r.fiscal_year).slice(2);
+}
+const finCache = {};
+state.finTab = "inc"; state.finPer = "ANNUAL";
+async function loadFin(sym, per) {
+  if (String(sym).startsWith("my:")) return loadFinMY(sym, per);
+  const key = sym + "|" + per; if (finCache[key] || !state.mcp) return;
+  finCache[key] = { loading: true };
+  const cache = { staleTime: 6 * 86400000, gcTime: 7 * 86400000 }, out = {}, errs = {};
+  await Promise.all(Object.entries(FIN).map(async ([k, def]) => {
+    try { out[k] = await call(def.tool, { symbol: wbSym(sym), category: "US_STOCK", type: per, count: 5 }, cache); }
+    catch (e) { errs[k] = errText(e); }
+  }));
+  finCache[key] = { data: out, errs };
+  if (state.sel === sym) renderFin();
+}
+function renderFin() {
+  const body = $("finBody"); if (!body || !state.sel) return;
+  document.querySelectorAll("#finTabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === state.finTab));
+  document.querySelectorAll("#finPer button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === state.finPer));
+  const entry = finCache[state.sel + "|" + state.finPer];
+  const isMy = String(state.sel).startsWith("my:");
+  if (!state.mcp && !isMy) { body.innerHTML = `<p class="note">Financial statements need the Webull connector.</p>`; return; }
+  if (!entry || entry.loading) { body.innerHTML = `<p class="note">Loading ${FIN[state.finTab].t.toLowerCase()} from ${isMy ? "Moomoo" : "Webull"}…</p>`; return; }
+  if (entry.errs[state.finTab]) {
+    body.innerHTML = `<p class="note">${esc(entry.errs[state.finTab])}</p><button class="btn" type="button" id="finRetry">Try again</button>`;
+    const sym = state.sel; $("finRetry").onclick = () => { delete finCache[sym + "|" + state.finPer]; renderFin(); loadFin(sym, state.finPer); };
+    return;
+  }
+  const raw = Array.isArray(entry.data[state.finTab]) ? entry.data[state.finTab] : [];
+  let rows = Engine.dedupe(raw, r => r.end_date || (r.fiscal_year + "-" + r.fiscal_period));
+  rows.sort((a, b) => String(b.end_date || b.fiscal_year).localeCompare(String(a.end_date || a.fiscal_year)));
+  rows = rows.slice(0, 5);
+  if (!rows.length) { body.innerHTML = `<p class="note">${isMy ? "Moomoo has no" : "Webull has no"} ${FIN[state.finTab].t.toLowerCase()} for this company.</p>`; return; }
+  const cur = rows[0].currency || "USD";
+  const fmt = (v, kind) => !isNum(v) ? "–" : kind === "pct" ? (v * 100).toFixed(1) + "%" : kind === "x" ? v.toFixed(2) + "x" : kind === "ps" ? (v < 0 ? "-" : "") + (CURSYM[cur] || "$") + Math.abs(v).toFixed(cur === "MYR" ? 4 : 2) : kind === "sh" ? (v / 1e6).toFixed(0) + "M" : fAmt(v, cur);
+  const lines = FIN[state.finTab].rows.map(([label, src, kind]) => {
+    const vals = rows.map(r => typeof src === "function" ? src(r) : Engine.num(r[src]));
+    if (vals.every(v => !isNum(v))) return "";
+    const cls = kind === "key" ? "key" : kind === "sub" ? "sub" : kind === "pct" || kind === "x" ? "pct" : "";
+    return `<tr class="${cls}"><td>${esc(label)}</td>${vals.map(v => `<td class="num">${fmt(v, kind)}</td>`).join("")}</tr>`;
+  }).join("");
+  body.innerHTML = `<div class="fintbl-wrap"><table class="fintbl"><thead><tr><th>${esc(cur)}</th>${rows.map(r => `<th>${esc(perLabel(r, state.finPer))}</th>`).join("")}</tr></thead><tbody>${lines}</tbody></table></div>
+    <p class="note">Most recent period first. ${isMy ? (entry.saved ? "Some figures were saved by Claude from public sources (listed under Data sources below)" : "Figures from Moomoo") + ", in " + esc(cur) + "." : "Figures as reported to Webull" + (cur !== "USD" ? `, in ${esc(cur)}` : "") + "."}</p>`;
+}
+function finSectionHtml() {
+  return `<section class="sec" id="r-fin"><div class="sh"><h3><small>7</small>Financial statements</h3></div>
+    <div class="fintop">
+      <div class="seg" role="group" aria-label="Statement" id="finTabs">${Object.entries(FIN).map(([k, d]) => `<button type="button" data-k="${k}" aria-pressed="false">${d.t}</button>`).join("")}</div>
+      <div class="seg" role="group" aria-label="Period" id="finPer"><button type="button" data-k="ANNUAL" aria-pressed="false">Annual</button><button type="button" data-k="QUARTERLY" aria-pressed="false">Quarterly</button></div>
+    </div>
+    <div id="finBody"></div></section>`;
+}
+function wireFin(sym) {
+  document.querySelectorAll("#finTabs button").forEach(b => b.onclick = () => { state.finTab = b.dataset.k; renderFin(); });
+  document.querySelectorAll("#finPer button").forEach(b => b.onclick = () => { state.finPer = b.dataset.k; renderFin(); loadFin(sym, state.finPer); });
+  renderFin(); loadFin(sym, state.finPer);
+}
+
+
+/* ---------- My holdings (saved in the page's storage, edited on the page) ---------- */
+state.hold = { items: [], fx: { USDMYR: 4.09, USDHKD: 7.8, USDCNY: 6.7 }, t: null }; state.holdEdit = false;
+async function loadHoldings() {
+  if (!state.db) return;
+  try { const d = await state.db.doc("meta/holdings").get(); if (d.exists) { const v = d.data(); state.hold = { items: Array.isArray(v.items) ? v.items : [], fx: Object.assign({ USDMYR: 4.09, USDHKD: 7.8, USDCNY: 6.7 }, v.fx || {}), t: v.t || null }; } } catch (e) {}
+  recompute();
+}
+const CUR2 = { USD: "$", HKD: "HK$", MYR: "RM" };
+function fCur(v, cur, d) { if (!isNum(v)) return "–"; const s = CUR2[cur] || (cur + " "); return (v < 0 ? "-" : "") + s + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d ?? 2, maximumFractionDigits: d ?? 2 }); }
+function toUsd(v, cur) { const fx = state.hold.fx; return !isNum(v) ? null : cur === "USD" ? v : cur === "HKD" ? v / fx.USDHKD : cur === "MYR" ? v / fx.USDMYR : v; }
+function toMyr(v, cur) { const fx = state.hold.fx; return !isNum(v) ? null : cur === "MYR" ? v : cur === "USD" ? v * fx.USDMYR : cur === "HKD" ? v / fx.USDHKD * fx.USDMYR : v; }
+function holdCalc(h) {
+  if (h.type === "cash") return { h, px: null, mv: h.qty, cost: h.qty, pl: null, plp: null, src: "cash" };
+  const snap = h.sym && state.snaps[h.sym], live = snap ? Engine.num(snap.price) : null;
+  let px = isNum(h.px) ? h.px : null, src = "manual", chg = null;
+  if (live != null && h.ratio > 0) { px = live * (h.cur === "HKD" ? state.hold.fx.USDHKD : h.cur === "MYR" ? state.hold.fx.USDMYR : 1) / h.ratio; src = "est"; chg = Engine.num(snap.change_ratio); }
+  else if (live != null && h.cur === "USD") { px = live; src = "live"; chg = Engine.num(snap.change_ratio); }
+  const mv = px != null ? px * h.qty : null, cost = isNum(h.cost) ? h.cost * h.qty : null;
+  return { h, px, mv, cost, pl: mv != null && cost != null ? mv - cost : null, plp: mv != null && cost > 0 ? mv / cost - 1 : null, src, chg };
+}
+const SRCLBL = { live: "live", est: "est. from US ADR", manual: "manual price", cash: "" };
+function renderHoldings() {
+  $("count").textContent = "My holdings"; $("pager").style.display = "none";
+  const H = state.hold, rows = H.items.map(holdCalc);
+  if (state.holdEdit) return renderHoldEdit();
+  if (!H.items.length) { $("out").innerHTML = `<div class="empty">No holdings saved yet.<br><br><button class="btn primary" type="button" id="hEdit">Add holdings</button></div>`; $("hEdit").onclick = () => { state.holdEdit = true; renderHoldings(); }; return; }
+  const tot = rows.reduce((a, r) => a + (toUsd(r.mv, r.h.cur) || 0), 0);
+  const inv = rows.filter(r => r.h.type !== "cash");
+  const mvInv = inv.reduce((a, r) => a + (toUsd(r.mv, r.h.cur) || 0), 0), costInv = inv.reduce((a, r) => a + (toUsd(r.cost, r.h.cur) || 0), 0);
+  const pl = mvInv - costInv, plp = costInv > 0 ? pl / costInv : null;
+  const day = inv.reduce((a, r) => a + (isNum(r.chg) && isNum(r.mv) ? toUsd(r.mv - r.mv / (1 + r.chg), r.h.cur) : 0), 0);
+  const cash = rows.filter(r => r.h.type === "cash").reduce((a, r) => a + (toUsd(r.mv, r.h.cur) || 0), 0);
+  const cls = v => !isNum(v) || v === 0 ? "" : v > 0 ? "up" : "down", sg = v => v > 0 ? "+" : "";
+  const sorted = rows.slice().sort((a, b) => (toUsd(b.mv, b.h.cur) || 0) - (toUsd(a.mv, a.h.cur) || 0));
+  const body = isPhone() ? "" : sorted.map(r => {
+    const h = r.h, m = h.sym ? state.rows.find(x => x.s === h.sym) : null, w = tot > 0 ? (toUsd(r.mv, h.cur) || 0) / tot : null;
+    if (h.type === "cash") return `<tr class="nolink"><td><div class="co"><div class="tk">${esc(h.name)}</div><div class="nm">Cash · ${esc(h.cur)} ${h.qty.toLocaleString("en-US")}</div></div></td><td class="l">–</td><td>–</td><td>–</td><td>–</td><td class="num">${fCur(toUsd(r.mv, h.cur), "USD")}</td><td>–</td><td class="num">${fPct(w)}</td><td>–</td></tr>`;
+    return `<tr ${m ? `data-s="${esc(h.sym)}" tabindex="0"` : `class="nolink"`}>
+      <td><div class="co">${logoHtml(h.sym, h.sym || h.name, 26)}<div><div class="tk">${esc(h.name)}</div><div class="nm">${h.sym ? esc(h.sym) + (h.ratio ? " · US ticker" : "") : esc(h.type === "fund" ? "Fund" : "")}</div></div></div></td>
+      <td class="l">${m ? `<span style="display:inline-flex;align-items:center;gap:6px">${flake(m.hasFund ? m.score : null, 34, false)}${m.hasFund ? `<span class="badge"><i style="background:${scoreColor(m.total)}"></i>${m.total}</span>` : ""}</span>` : "–"}</td>
+      <td class="num">${h.qty.toLocaleString("en-US", { maximumFractionDigits: 4 })}</td>
+      <td class="num">${fCur(toUsd(h.cost, h.cur), "USD")}</td>
+      <td class="num">${fCur(toUsd(r.px, h.cur), "USD")}${isNum(r.chg) ? ` <span class="${cls(r.chg)}">${sg(r.chg)}${(r.chg * 100).toFixed(1)}%</span>` : ""}<small>${r.src === "manual" && h.pxd ? "NAV " + esc(h.pxd) : SRCLBL[r.src]}</small></td>
+      <td class="num">${fCur(toUsd(r.mv, h.cur), "USD")}</td>
+      <td class="num ${cls(r.pl)}">${isNum(r.pl) ? sg(r.pl) + fCur(toUsd(r.pl, h.cur), "USD") : "–"}<small class="${cls(r.plp)}" style="color:inherit">${isNum(r.plp) ? sg(r.plp) + fPct(r.plp) : ""}</small></td>
+      <td class="num">${fPct(w)}</td>
+      <td class="num">${m && isNum(m.tp) ? fCur(m.tp / (h.ratio > 0 ? h.ratio : 1), "USD") : "–"}${m && isNum(m.upside) ? `<small class="${cls(m.upside)}" style="color:inherit">${sg(m.upside)}${fPct(m.upside, 0)} vs US price</small>` : m && !m.hasFund ? "<small>loading…</small>" : ""}</td></tr>`;
+  }).join("");
+  $("out").innerHTML = `<div class="hold">
+    <div class="tiles">
+      <div class="tile">Total value<b class="num">${fCur(tot, "USD", 0)}</b></div>
+      <div class="tile">Unrealised P/L<b class="num ${cls(pl)}">${sg(pl)}${fCur(pl, "USD", 0)}</b>${isNum(plp) ? `<span class="${cls(plp)}">${sg(plp)}${fPct(plp)} on cost</span>` : ""}</div>
+      <div class="tile">Today's move<b class="num ${cls(day)}">${sg(day)}${fCur(day, "USD", 0)}</b><span>live and ADR-estimated rows only</span></div>
+      <div class="tile">Cash<b class="num">${fCur(cash, "USD", 0)}</b></div>
+    </div>
+    <div class="hbar"><span class="muted" style="font-size:12px">Everything shown in USD, converted at USD/HKD ${H.fx.USDHKD} and USD/MYR ${H.fx.USDMYR}${H.t ? " · holdings last edited " + ago(H.t) : ""}</span><button class="btn" type="button" id="hEdit">Edit holdings</button></div>
+    ${isPhone() ? `<div class="hcards">${sorted.map(r => {
+      const h = r.h, m = h.sym ? state.rows.find(x => x.s === h.sym) : null, w = tot > 0 ? (toUsd(r.mv, h.cur) || 0) / tot : null;
+      if (h.type === "cash") return `<article class="hcard"><div class="hc-top"><div></div><div style="min-width:0"><div class="tk">${esc(h.name)}</div><div class="nm">Cash · ${esc(h.cur)} ${h.qty.toLocaleString("en-US")}</div></div><div class="mr num"><b>${fCur(toUsd(r.mv, h.cur), "USD")}</b>${fPct(w)} of total</div></div></article>`;
+      return `<article class="hcard" ${m ? `data-s="${esc(h.sym)}" tabindex="0" role="button"` : ""}>
+        <div class="hc-top"><div>${m ? flake(m.hasFund ? m.score : null, 44, false) : ""}</div>
+          <div style="min-width:0"><div class="tk">${logoHtml(h.sym, h.sym || h.name, 20)}${esc(h.name)}</div><div class="nm">${h.sym ? esc(h.sym) + (h.ratio ? " · US ticker" : "") : esc(h.type === "fund" ? "Fund" : "")}${m && m.hasFund ? ` · <span class="badge"><i style="background:${scoreColor(m.total)}"></i>${m.total}/30</span>` : ""}</div></div>
+          <div class="mr num"><b>${fCur(toUsd(r.mv, h.cur), "USD")}</b>${fPct(w)} of total</div></div>
+        <div class="hc-stats">
+          <div>P/L<b class="num ${cls(r.pl)}">${isNum(r.pl) ? sg(r.pl) + fCur(toUsd(r.pl, h.cur), "USD") : "–"}</b><small class="${cls(r.plp)}">${isNum(r.plp) ? sg(r.plp) + fPct(r.plp) : ""}</small></div>
+          <div>Price<b class="num">${fCur(toUsd(r.px, h.cur), "USD")}</b><small>${isNum(r.chg) ? `<span class="${cls(r.chg)}">${sg(r.chg)}${(r.chg * 100).toFixed(1)}%</span> · ` : ""}${r.src === "manual" && h.pxd ? "NAV " + esc(h.pxd) : SRCLBL[r.src]}</small></div>
+          <div>Analyst target<b class="num">${m && isNum(m.tp) ? fCur(m.tp / (h.ratio > 0 ? h.ratio : 1), "USD") : "–"}</b><small class="${m ? cls(m.upside) : ""}">${m && isNum(m.upside) ? sg(m.upside) + fPct(m.upside, 0) : m && !m.hasFund ? "loading…" : ""}</small></div>
+          <div>Qty<b class="num">${h.qty.toLocaleString("en-US", { maximumFractionDigits: 4 })}</b></div>
+          <div>Avg cost<b class="num">${fCur(toUsd(h.cost, h.cur), "USD")}</b></div>
+        </div></article>`;
+    }).join("")}</div>` : `<div class="tablewrap"><table class="htbl"><thead><tr><th class="l">Holding</th><th class="l">Snowflake</th><th>Qty</th><th>Avg cost</th><th>Price</th><th>Value</th><th>P/L</th><th>Weight</th><th>Analyst target</th></tr></thead><tbody>${body}</tbody></table></div>`}
+    <p class="note">Quantities and average costs are what you saved here, not a live feed from your broker: update them after you trade. US rows use live Webull prices. Hong Kong rows are priced from the US-listed ADR, so they can differ from the Hong Kong close by a percent or two; their average cost is converted from HKD at today's rate. Rows marked manual keep the price you typed. Unit trust rows marked NAV carry the fund manager's latest published price and its date. Snowflakes and analyst targets for Hong Kong rows come from the US-listed shares, with the target divided by the ADR ratio so it compares with the price shown.</p>
+  </div>`;
+  $("hEdit").onclick = () => { state.holdEdit = true; renderHoldings(); };
+}
+let holdFetching = false;
+async function ensureHoldingFunds() {
+  if (!state.mcp || state.running || holdFetching) return;
+  const need = [...new Set(state.hold.items.filter(h => h.sym).map(h => h.sym))].map(s => UNIVERSE.find(u => u.s === s)).filter(u => u && Engine.needsRefetch(state.funds[u.s])).slice(0, 12);
+  if (!need.length) return;
+  holdFetching = true;
+  for (const u of need) {
+    try { const doc = await fetchFund(u); state.funds[u.s] = doc; if (state.db) await state.db.collection("fund").doc(u.s).set(doc).catch(() => {}); recomputeSoon(); }
+    catch (e) { if (FATAL.has(e.code)) break; }
+  }
+  holdFetching = false; updateFdStatus(); recompute();
+}
+function renderHoldEdit() {
+  const H = state.hold, opt = (v, cur) => `<option${v === cur ? " selected" : ""}>${v}</option>`;
+  const row = (h, i) => `<tr class="nolink" data-hrow data-i="${i}">
+    <td><input class="w" id="he-${i}-name" value="${esc(h.name || "")}" aria-label="Name"></td>
+    <td><select id="he-${i}-type" aria-label="Type">${["stock", "fund", "cash"].map(v => opt(v, h.type || "stock")).join("")}</select></td>
+    <td><input id="he-${i}-sym" value="${esc(h.sym || "")}" placeholder="e.g. AMD" aria-label="US ticker"></td>
+    <td><select id="he-${i}-cur" aria-label="Currency">${["USD", "HKD", "MYR"].map(v => opt(v, h.cur || "USD")).join("")}</select></td>
+    <td><input id="he-${i}-qty" type="number" step="any" value="${h.qty ?? ""}" aria-label="Quantity or cash amount"></td>
+    <td><input id="he-${i}-cost" type="number" step="any" value="${h.cost ?? ""}" aria-label="Average cost"></td>
+    <td><input id="he-${i}-px" type="number" step="any" value="${h.px ?? ""}" aria-label="Manual price"></td>
+    <td><input id="he-${i}-ratio" type="number" step="any" value="${h.ratio ?? ""}" placeholder="–" aria-label="Shares per US ADR"></td>
+    <td><button class="btn" type="button" data-del="${i}">Remove</button></td></tr>`;
+  const prow = (h, i) => `<div class="he" data-hrow data-i="${i}">
+    <label class="field">Name<input id="he-${i}-name" value="${esc(h.name || "")}"></label>
+    <div class="row2"><label class="field">Type<select id="he-${i}-type">${["stock", "fund", "cash"].map(v => opt(v, h.type || "stock")).join("")}</select></label>
+      <label class="field">US ticker<input id="he-${i}-sym" value="${esc(h.sym || "")}" placeholder="e.g. AMD" autocapitalize="characters"></label></div>
+    <div class="row2"><label class="field">Currency<select id="he-${i}-cur">${["USD", "HKD", "MYR"].map(v => opt(v, h.cur || "USD")).join("")}</select></label>
+      <label class="field">Qty / cash amount<input id="he-${i}-qty" type="number" step="any" inputmode="decimal" value="${h.qty ?? ""}"></label></div>
+    <div class="row2"><label class="field">Avg cost<input id="he-${i}-cost" type="number" step="any" inputmode="decimal" value="${h.cost ?? ""}"></label>
+      <label class="field">Manual price<input id="he-${i}-px" type="number" step="any" inputmode="decimal" value="${h.px ?? ""}"></label></div>
+    <div class="row2"><label class="field">Shares per US ADR<input id="he-${i}-ratio" type="number" step="any" inputmode="decimal" value="${h.ratio ?? ""}" placeholder="–"></label>
+      <button class="btn" type="button" data-del="${i}">Remove</button></div></div>`;
+  $("out").innerHTML = `<div class="hold">
+    <div class="hbar"><div class="fx">
+      <label class="field">USD/MYR<input id="he-usdmyr" type="number" step="0.01" value="${H.fx.USDMYR}"></label>
+      <label class="field">USD/HKD<input id="he-usdhkd" type="number" step="0.01" value="${H.fx.USDHKD}"></label>
+      <label class="field">USD/CNY (analyst targets)<input id="he-usdcny" type="number" step="0.01" value="${H.fx.USDCNY}"></label></div>
+      <span style="display:flex;gap:8px"><button class="btn" type="button" id="hAdd">Add row</button><button class="btn" type="button" id="hCancel">Cancel</button><button class="btn primary" type="button" id="hSave">Save</button></span></div>
+    ${isPhone() ? `<div class="hcards">${H.items.map(prow).join("")}</div>` : `<div class="tablewrap"><table class="htbl"><thead><tr><th class="l">Name</th><th class="l">Type</th><th class="l">US ticker</th><th class="l">Currency</th><th>Qty / cash amount</th><th>Avg cost</th><th>Manual price</th><th>Shares per US ADR</th><th></th></tr></thead><tbody>${H.items.map(row).join("")}</tbody></table></div>`}
+    <p class="note" id="hMsg">US ticker: the stock's ticker in this screener, for a live price and snowflake. For a Hong Kong holding, enter the US ADR ticker and how many Hong Kong shares one ADR represents (Alibaba 8, JD.com 2); the price is then estimated from the ADR. Manual price is used when there is no ticker. For cash, only currency and amount matter.</p>
+  </div>`;
+  const read = () => [...document.querySelectorAll("#out [data-hrow]")].map(tr => { const i = tr.dataset.i, g = k => $(`he-${i}-${k}`).value.trim(), n = k => { const v = g(k); return v === "" || !Number.isFinite(+v) ? null : +v; };
+    const o = { name: g("name"), type: g("type"), cur: g("cur"), qty: n("qty") ?? 0 }; const s = g("sym").toUpperCase();
+    const prev = H.items[+i]; if (prev && prev.pxd && prev.px === n("px") && prev.name === o.name) o.pxd = prev.pxd;
+    if (o.type !== "cash") { if (s) o.sym = s; if (n("cost") != null) o.cost = n("cost"); if (n("px") != null) o.px = n("px"); if (n("ratio") > 0) o.ratio = n("ratio"); }
+    return o; }).filter(o => o.name || o.sym);
+  const keepFx = () => { const a = +$("he-usdmyr").value, b = +$("he-usdhkd").value; if (a > 0) H.fx.USDMYR = a; if (b > 0) H.fx.USDHKD = b; const cn = +$("he-usdcny").value; if (cn > 0) H.fx.USDCNY = cn; };
+  $("hAdd").onclick = () => { H.items = read(); keepFx(); H.items.push({ name: "", type: "stock", cur: "USD", qty: 0 }); renderHoldEdit(); };
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { keepFx(); document.querySelectorAll("#out [data-hrow]").forEach(tr => { if (tr.dataset.i === b.dataset.del) tr.remove(); }); H.items = read(); renderHoldEdit(); });
+  $("hCancel").onclick = async () => { state.holdEdit = false; await loadHoldings(); renderTable(); };
+  $("hSave").onclick = async () => {
+    H.items = read(); keepFx(); H.t = Date.now();
+    const b = $("hSave"); b.disabled = true; b.textContent = "Saving…";
+    try {
+      if (!state.db) throw { code: "no_store" };
+      await state.db.doc("meta/holdings").set({ items: H.items, fx: H.fx, t: H.t });
+      const n = addExtras(H.items.filter(h => h.sym).map(h => ({ s: h.sym, n: h.ratio ? "" : h.name })), true);
+      state.holdEdit = false; updateFdStatus(); recompute();
+      if (n) { await loadPrices(true); } ensureHoldingFunds();
+      if (n) { banner(`Added ${n} new ticker${n > 1 ? "s" : ""} to the screener. Press Refresh prices, then load fundamentals, to fill them in.`, "warn"); }
+    } catch (e) { b.disabled = false; b.textContent = "Save"; $("hMsg").textContent = "Couldn't save your holdings (" + (e.code || "error") + "). Open the page on claude.ai, signed in, and try again."; }
+  };
+}
+
+/* ---------- Company report ---------- */
+const profiles = {};
+async function loadProfile(r) {
+  if (!state.mcp || profiles[r.s]) return;
+  try { const p = await call("get_company_profile", { symbol: wbSym(r.s), category: "US_STOCK" }, { staleTime: 7 * 86400000, gcTime: 7 * 86400000 }); profiles[r.s] = p || {}; if (p && p.company_name && !r.n) state.names[r.s] = p.company_name; if (state.sel === r.s) renderDrawer(state.rows.find(x => x.s === r.s) || r, true); }
+  catch (e) { profiles[r.s] = { _err: errText(e) }; if (state.sel === r.s) renderDrawer(r, true); }
+}
+function openDrawer(sym) {
+  const isMy = String(sym).startsWith("my:");
+  const r = isMy ? state.myRows.find(x => "my:" + x.s === sym) : state.rows.find(x => x.s === sym); if (!r) return;
+  state.sel = sym; state.lastFocus = document.activeElement;
+  renderDrawer(r); const d = $("drawer"); d.classList.add("on"); d.setAttribute("aria-hidden", "false"); document.body.style.overflow = "hidden";
+  const b = $("dClose"); if (b) b.focus(); if (isMy) loadProfileMY(r); else loadProfile(r);
+}
+function closeDrawer() { const d = $("drawer"); if (!d.classList.contains("on")) return; d.classList.remove("on"); d.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; state.sel = null; if (state.lastFocus && state.lastFocus.focus) state.lastFocus.focus(); }
+
+function rewardsRisks(r) {
+  const W = [], K = [];
+  if (isNum(r.disc) && r.disc >= 0.2) W.push(`Trading ${fPct(r.disc, 0)} below our fair value estimate`);
+  if (isNum(r.fcG) && r.fcG > 0.1) W.push(r.my ? `Analysts expect earnings per share to grow ${fPct(r.fcG, 0)} (${(r.my.fund && r.my.fund.fc && r.my.fund.fc.lbl) || "next year"})` : `Next-quarter earnings forecast to grow ${fPct(r.fcG, 0)} year on year`);
+  if (isNum(r.epsG) && r.epsG > 0.15) W.push(`Earnings grew ${fPct(r.epsG, 0)} over the past year`);
+  if (isNum(r.roe) && r.roe > 0.2) W.push(`High return on equity (${fPct(r.roe, 0)})`);
+  if (isNum(r.cash) && isNum(r.debt) && r.cash >= r.debt) W.push("Has more cash than debt");
+  if (r.score && r.score.dividend >= 4) W.push(`Pays a well-covered ${fPct(r.yld, 1)} dividend`);
+  if (isNum(r.upside) && r.upside > 0.2) W.push(`Analysts' average target is ${fPct(r.upside, 0)} above the price`);
+  if (isNum(r.disc) && r.disc <= -0.2) K.push(`Trading ${fPct(-r.disc, 0)} above our fair value estimate`);
+  if (isNum(r.de) && r.de > 1) K.push(`High debt: debt is ${fPct(r.de, 0)} of equity`);
+  if (isNum(r.eq) && r.eq <= 0) K.push("Negative shareholder equity");
+  if (isNum(r.nm) && r.nm < 0) K.push("Currently unprofitable");
+  if (isNum(r.epsG) && r.epsG < -0.1) K.push(`Earnings fell ${fPct(-r.epsG, 0)} last year`);
+  if (isNum(r.ca) && isNum(r.cl) && r.ca < r.cl) K.push("Short-term liabilities exceed short-term assets");
+  if (isNum(r.payout) && r.payout > 0.9 && r.yld > 0) K.push(`Dividend not covered by earnings (payout ${fPct(r.payout, 0)})`);
+  if (isNum(r.upside) && r.upside < -0.05) K.push(`Analysts' average target is ${fPct(-r.upside, 0)} below the price`);
+  if (r.sh && r.sh.status === "fail") K.push("Fails the Shariah screen");
+  return { W: W.slice(0, 5), K: K.slice(0, 5) };
+}
+function ckItem(c) { const cls = c.r === true ? "y" : c.r === false ? "n" : "u"; return `<li><span class="ck ${cls}" aria-label="${c.r === true ? "pass" : c.r === false ? "fail" : "no data"}">${c.r === true ? "✓" : c.r === false ? "✕" : "–"}</span><span>${esc(c.k)}</span></li>`; }
+function secBlock(id, n, title, r, left) {
+  const sc = r.hasFund ? r.score[id] : null;
+  return `<section class="sec" id="r-${id}"><div class="sh"><h3><small>${n}</small>${title}</h3>${sc != null ? `<span class="score" style="color:${scoreColor(sc * 5)}">${sc}/6 checks</span>` : ""}</div>
+    <div class="cols"><div style="display:flex;flex-direction:column;gap:14px;min-width:0">${left}</div>
+    <div>${r.hasFund ? `<ul class="cklist">${r.checks[id].map(ckItem).join("")}</ul>` : `<p class="note">No filings data for this stock.</p>`}</div></div></section>`;
+}
+function renderDrawer(r, keepScroll) {
+  const my = r.my || null;
+  MONEY = my ? "RM" : "$";
+  const d = $("drawer"), top = d.scrollTop, p = my ? (my.profile ? { profile: my.profile } : (profiles["my:" + r.s] || {})) : (profiles[r.s] || {}), f = my ? (my.fund || {}) : (state.funds[r.s] || {}), c = my ? state.myCtx : state.ctx, sec = (c.sector || {})[r.sec] || {};
+  const mLbl = c.mLbl || "Market median", sLbl = c.sLbl || "Sector median";
+  const name = r.n || p.company_name || state.names[r.s] || "";
+  const chg = isNum(r.chg) ? `<span class="${r.chg >= 0 ? "up" : "down"}" style="font-size:15px">${r.chg >= 0 ? "+" : ""}${(r.chg * 100).toFixed(2)}%</span>` : "";
+  const rr = rewardsRisks(r);
+  const inc = f.inc || [], bs = (f.bs || []).slice().reverse(), cf = f.cf || [];
+  const about = p._err ? esc(p._err) : p.profile ? esc(p.profile.length > 520 ? p.profile.slice(0, 520).replace(/\s+\S*$/, "") + "…" : p.profile) : "";
+
+  const valLeft = (r.dcf ? valuationChart(r.price, r.fv) + `<div class="kv">
+      <div>Fair value<b class="num">${fUsd(r.fv)}</b></div><div>Base FCF (3-yr avg)<b class="num">${fBig(r.dcf.base)}</b></div><div>Stage-1 growth<b class="num">${fPct(r.dcf.g1)}</b></div>
+      <div>Discount rate<b class="num">${fPct(set.discount)}</b></div><div>Terminal growth<b class="num">${fPct(set.terminal, 2)}</b></div><div>Terminal value share<b class="num">${fPct(r.dcf.tvShare, 0)}</b></div></div>`
+    : `<p class="note">${esc(r.dcfNote || (r.hasFund ? "Not enough data for a fair value." : "No filings data for this stock."))}</p>`)
+    + hbars([{ l: r.s + " P/E", v: r.pe, hl: true }, ...(my && !isNum(sec.pe) ? [] : [{ l: sLbl, v: sec.pe }]), { l: mLbl, v: c.mPE }], v => v.toFixed(1) + "x");
+  const futLeft = hbars([{ l: r.s + " fcst EPS growth", v: r.fcG, hl: true }, ...(my && !isNum(c.mFcG) ? [] : [{ l: mLbl, v: c.mFcG }]), { l: "Savings rate", v: set.rf }], v => fPct(v)) +
+    hbars([{ l: r.s + " revenue growth", v: r.revG, hl: true }, ...(my && !isNum(c.mRevG) ? [] : [{ l: mLbl, v: c.mRevG }])], v => fPct(v)) +
+    `<div class="kv"><div>Analyst target${r.tpCur ? " (from " + esc(r.tpCur) + ")" : ""}<b class="num">${fUsd(r.tp)}</b></div><div>Upside<b class="num ${isNum(r.upside) ? (r.upside >= 0 ? "up" : "down") : ""}">${fPct(r.upside)}</b></div><div>${my ? "EPS est. " + esc((f.fc && f.fc.lbl) || "") : "Next-quarter EPS est."}<b class="num">${f.fc ? fEps(f.fc.est) : "–"}</b></div></div>`
+    + (my && r.tpSrc === "feed" ? `<p class="note">Average analyst target from Moomoo's consensus${isNum(r.rating) && r.rating > 0 ? "; consensus rating: " + (["Sell", "Underperform", "Hold", "Buy", "Strong buy"][Math.min(5, Math.max(1, Math.round(r.rating))) - 1]) : ""}.</p>` : my && f.tp && f.tp.note ? `<p class="note">${esc(f.tp.note)}</p>` : "");
+  const pastLeft = columns(inc.map(x => ({ l: "FY" + String(x.fy).slice(2), v: x.eps })), fEps, "Earnings per share") +
+    columns(inc.map(x => ({ l: "FY" + String(x.fy).slice(2), v: x.rev })), fBig, "Revenue") +
+    `<div class="kv"><div>Return on equity<b class="num">${fPct(r.roe, 0)}</b></div><div>Net margin<b class="num">${fPct(r.nm)}</b></div><div>EPS growth / yr<b class="num">${fPct(r.epsCagr)}</b></div></div>`;
+  const healthLeft = hbars([{ l: "Short-term assets", v: r.ca, hl: true }, { l: "Short-term liabilities", v: r.cl }, { l: "Long-term liabilities", v: r.ncl }], fBig) +
+    columns(bs.map(x => ({ l: String(x.end).slice(2, 7), v: x.eq > 0 ? x.debt / x.eq : null })), v => fPct(v, 0), my && !f.bsQ ? "Debt to equity, by year-end" : "Debt to equity, by quarter") +
+    `<div class="kv"><div>Total debt<b class="num">${fBig(r.debt)}</b></div><div>Cash &amp; ST investments<b class="num">${fBig(r.cash)}</b></div><div>Operating cash flow<b class="num">${fBig(r.ocf)}</b></div></div>`;
+  const divLeft = hbars([{ l: r.s + " yield", v: r.yld, hl: true }, ...(my && !isNum(c.yLo) ? [] : [{ l: "Bottom 25% of payers", v: c.yLo }, { l: "Top 25% of payers", v: c.yHi }])], v => fPct(v, 2)) +
+    columns(inc.map(x => ({ l: "FY" + String(x.fy).slice(2), v: x.dps })), fEps, "Dividend per share") +
+    `<div class="kv"><div>Payout ratio<b class="num">${fPct(r.payout, 0)}</b></div><div>Cash payout<b class="num">${fPct(r.cashPayout, 0)}</b></div><div>Free cash flow<b class="num">${fBig(r.fcf)}</b></div></div>`;
+  const sh = r.sh || { status: "na", checks: [] };
+  const shHtml = `<ul class="cklist">${sh.checks.map(x => { const cls = x.st === "pass" ? "y" : x.st === "fail" ? "n" : x.st === "review" ? "r" : "u"; return `<li><span class="ck ${cls}">${x.st === "pass" ? "✓" : x.st === "fail" ? "✕" : x.st === "review" ? "?" : "–"}</span><span>${esc(x.k)}${isNum(x.v) ? ` <b class="num">${fPct(x.v)}</b>` : ""}${x.note ? `<br><span class="muted">${esc(x.note)}</span>` : ""}</span></li>`; }).join("")}</ul>`;
+  const navItems = [["hero", "Overview", ""], ...DIMS.map((k, i) => [k, (i + 1) + " " + ({ value: "Valuation", future: "Future growth", past: "Past performance", health: "Financial health", dividend: "Dividend" })[k], r.hasFund ? r.score[k] + "/6" : ""]), ["shariah", "6 Shariah screen", SHL[sh.status]], ["fin", "7 Financial statements", ""], ...(my ? [["src", "Data sources", ""]] : [])];
+
+  const srcHtml = my ? `<section class="sec" id="r-src"><div class="sh"><h3>Data sources</h3>${my.asOf ? `<span class="muted">notes saved ${esc(my.asOf)}</span>` : ""}</div>
+      <p class="note">${my.usesCurFund ? "The scores use statements Claude saved from public sources, because Moomoo's haven't been loaded for this stock yet. Press Refetch to load them." : "Prices, statements, the analyst consensus and the Shariah flag come from Moomoo (your connector). Bursa prices are about 15 minutes delayed."}${my.manualPx ? " The price is the one Claude saved, because Moomoo didn't return one." : ""}</p>
+      ${my.usesCurFund && my.notes.length ? `<ul class="cklist">${my.notes.map(t => `<li><span class="ck u">i</span><span>${esc(t)}</span></li>`).join("")}</ul>` : ""}
+      ${my.src.length ? `<ul style="margin:0;padding-left:18px;font-size:13px;display:flex;flex-direction:column;gap:4px">${my.src.map(x => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(x.t)}</a></li>`).join("")}</ul>` : ""}</section>` : "";
+  d.innerHTML = `
+  <div class="rbar"><button class="btn ghost" id="dClose" type="button">← Back to screener</button><span class="t">${logoHtml(my ? null : r.s, r.s, 22)}${esc(r.s)}</span><span class="muted" style="flex:1">${esc(name)}</span>
+    ${my ? `<span class="muted" style="font-size:12px">Bursa ${esc(my.code || "")}</span>` : ""}<button class="btn" type="button" id="dRefetch">Refetch</button></div>
+  <div class="rwrap">
+    <nav class="rnav" aria-label="Report sections">${navItems.map(([id, l, s]) => `<a href="#" data-to="r-${id}">${esc(l)}<span>${esc(s)}</span></a>`).join("")}</nav>
+    <div class="rmain">
+      <section class="hero sec" id="r-hero" style="display:grid">
+        <div>${flake(r.hasFund ? r.score : null, isPhone() ? 190 : 250, true)}</div>
+        <div>
+          <h2>${logoHtml(my ? null : r.s, r.s, 36)}${esc(name || r.s)} <span class="muted" style="font-weight:700;font-size:18px">${esc(r.s)}</span></h2>
+          <div class="meta">${my ? "Bursa Malaysia " + esc(my.code || "") + " · " : ""}${esc(r.sec)} · ${esc(r.sub)}${my && my.manualPx ? " · price as of " + esc(my.pxAsOf || "") : r.fundAge && !(my && my.usesCurFund) ? " · fundamentals " + ago(r.fundAge) : ""}</div>
+          <div class="price num">${fUsd(r.price)} ${chg} <span class="muted" style="font-size:14px;font-weight:600">· ${fBig(r.mcap)} market cap</span></div>
+          ${r.hasFund ? `<div style="margin-top:10px;display:flex;gap:10px;align-items:center"><span class="badge" style="font-size:14px"><i style="background:${scoreColor(r.total)};width:12px;height:12px"></i>${r.total} of 30 checks passed</span>${valTag(r)}</div>` : ""}
+          <p class="about" style="margin-top:12px">${about}</p>
+          <div class="rr">
+            <div><h4 style="color:var(--good)">Rewards</h4><ul>${(rr.W.length ? rr.W : [r.hasFund ? "No standout rewards from these checks" : "No filings data for this stock"]).map(t => `<li class="rw"><span>${esc(t)}</span></li>`).join("")}</ul></div>
+            <div><h4 style="color:var(--warn)">Risk analysis</h4><ul>${(rr.K.length ? rr.K : [r.hasFund ? "No risks flagged by these checks" : "No filings data for this stock"]).map(t => `<li class="rk"><span>${esc(t)}</span></li>`).join("")}</ul></div>
+          </div>
+        </div>
+      </section>
+      ${secBlock("value", 1, "Valuation", r, valLeft)}
+      ${secBlock("future", 2, "Future growth", r, futLeft + `<p class="note">Analyst targets and EPS forecasts aren't in free public data, so 5 of the 6 Future checks can't pass in this version. Only revenue growth against the market median is tested. P/E uses the last fiscal year's EPS.</p>`)}
+      ${secBlock("past", 3, "Past performance", r, pastLeft)}
+      ${secBlock("health", 4, "Financial health", r, healthLeft)}
+      ${secBlock("dividend", 5, "Dividend", r, divLeft)}
+      <section class="sec" id="r-shariah"><div class="sh"><h3><small>6</small>Shariah screen</h3><span class="pill ${sh.status}">${sh.sc ? ({ pass: "SC compliant", fail: "Not on SC list", na: "Unknown" })[sh.status] : SHL[sh.status]}</span></div>${shHtml}
+        <p class="note">${sh.sc ? "The status comes from the Securities Commission Malaysia's list of Shariah-compliant securities, which is updated every May and November. The ratios are shown for reference only; the SC uses its own thresholds." : "Thresholds follow the AAOIFI standard on market cap. Interest income can't be tested from SEC filings data, so treat a pass as provisional and confirm with a dedicated Shariah screener."}</p></section>
+      ${finSectionHtml()}
+      ${srcHtml}
+      ${r.cur && r.cur !== (r.pxCur || "USD") ? `<p class="note">Statements are reported in ${esc(r.cur)}; checks that mix price and statement figures are skipped.</p>` : ""}
+      ${r.bsNote ? `<p class="note">${esc(r.bsNote)}</p>` : ""}
+      <p class="note">– means ${my ? "Moomoo had no data for that check" : "the public filings had no usable figure for that check"}; it counts as not passed. Scores and fair value are this page's own model, not investment advice.</p>
+    </div>
+  </div>`;
+  $("dClose").onclick = closeDrawer;
+  wireFin(my ? "my:" + r.s : r.s);
+  d.querySelectorAll(".rnav a").forEach(a => a.onclick = e => { e.preventDefault(); const t = $(a.dataset.to); if (t) t.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); });
+  if ($("dRefetch")) $("dRefetch").onclick = async () => {
+    const b = $("dRefetch"); b.disabled = true; b.textContent = "Fetching…";
+    try {
+      if (!state.mcp) throw Object.assign(new Error("not connected"), { code: "not_granted" });
+      const u = (my ? MYM.u : UNIVERSE).find(x => x.s === r.s);
+      if (my) { await state.mcp.invalidate(MM, "quote_financials_statements").catch(() => {}); Object.keys(finCache).forEach(k => { if (k.startsWith("my:" + r.s + "|")) delete finCache[k]; }); }
+      else await Promise.all(["get_income_statement", "get_balance_sheet", "get_cash_flow", "get_stock_forecast_eps", "get_analyst_target_price"].map(t => state.mcp.invalidate(SERVER, t).catch(() => {})));
+      const doc = my ? await fetchFundMY(u) : await fetchFund(u); (my ? MYM.funds : state.funds)[u.s] = doc;
+      if (state.db) await state.db.collection(my ? "fundmy" : "fund").doc(my ? u.code : u.s).set(doc).catch(() => {});
+      updateFdStatus(); recompute(); if (my) loadFinMY("my:" + r.s, state.finPer);
+    } catch (e) { b.disabled = false; b.textContent = "Refetch"; banner(errTextS(e, my ? MM : "Webull") + " Your saved data for " + r.s + " was kept.", "err"); }
+  };
+  if (keepScroll) d.scrollTop = top; else d.scrollTop = 0;
+}
+
+/* ---------- Presets ---------- */
+const BLANK = { fq: "", ix1: true, ix2: true, ix4: true, ix8: true, sValue: "0", sFuture: "0", sPast: "0", sHealth: "0", sDividend: "0", sTotal: "", fDisc: "", fUp: "", fPe: "", fPb: "", fMcap: "", fFcg: "", fRevg: "", fEpsg: "", fRoe: "", fDe: "", fYld: "", fSh: "", fHasFd: false, sectors: [] };
+const PRESETS = [
+  { l: "Undervalued & healthy", v: { fDisc: "20", sHealth: "4" }, sort: { k: "disc", dir: -1 } },
+  { l: "Quality compounders", v: { fRoe: "20", fEpsg: "10", fDe: "50" }, sort: { k: "total", dir: -1 } },
+  { l: "Dividend payers", v: { fYld: "3", sDividend: "4" }, sort: { k: "yld", dir: -1 } },
+  { l: "High growth", v: { fRevg: "15", fEpsg: "15" }, sort: { k: "total", dir: -1 } },
+  { l: "Shariah value", v: { fSh: "pass", sValue: "3" }, sort: { k: "total", dir: -1 } },
+  { l: "Top snowflakes", v: { sTotal: "18" }, sort: { k: "total", dir: -1 } },
+];
+function buildPresets() {
+  PRESETS.forEach(p => { const b = document.createElement("button"); b.className = "chip"; b.type = "button"; b.textContent = p.l; b.onclick = () => { writeFilters(Object.assign({}, BLANK, p.v)); state.sort = p.sort; state.page = 0; applyFilters(); }; $("presets").appendChild(b); });
+}
+function buildSectorChips() {
+  $("secChips").innerHTML = "";
+  (MARKET === "MY" ? MYM.secs : SECTORS).forEach(s => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.dataset.sec = s; b.textContent = s; b.setAttribute("aria-pressed", "false"); b.onclick = () => { b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true"); state.page = 0; applyFilters(); }; $("secChips").appendChild(b); });
+}
+
+/* ---------- Wiring ---------- */
+function setView(v) { VIEW = v; LS("view", v); state.holdEdit = false; $("vCards").setAttribute("aria-pressed", v === "cards"); $("vTable").setAttribute("aria-pressed", v === "table"); $("vHold").setAttribute("aria-pressed", v === "hold"); renderTable(); }
+let US_SRC = "";
+function applyMarketUI() {
+  const my = MARKET === "MY";
+  $("mUS").setAttribute("aria-pressed", !my); $("mMY").setAttribute("aria-pressed", my);
+  ["cards", "table", "hold"].forEach(v => $("v" + v[0].toUpperCase() + v.slice(1)).setAttribute("aria-pressed", VIEW === v));
+  const L = my ? ["Main Market", "ACE Market", "LEAP Market", "Saved by Claude"] : ["S&P 500", "S&P MidCap 400", "Nasdaq-100 (non-S&P)", "My added tickers"];
+  [1, 2, 4, 8].forEach((b, i) => { $("ixl" + b).textContent = L[i]; });
+  [...$("fMcap").options].forEach(o => { o.textContent = o.textContent.replace(/\$|RM/, my ? "RM" : "$"); });
+  $("shHint").textContent = my ? "Bursa stocks use the Securities Commission Malaysia's Shariah-compliant list, as flagged by Moomoo. Stocks Claude saved for you that aren't on the list show as not compliant." : "AAOIFI-style approximation. Interest income isn't in the data, so confirm with a dedicated Shariah screener before buying.";
+  $("addWrap").hidden = my; $("addMsg").hidden = my;
+  $("srcNote").textContent = my ? "Data: Moomoo (your connector) for Bursa prices (about 15 minutes delayed), statements, analyst consensus targets and the Shariah flag. The list is Bursa's Shariah-compliant shares plus stocks Claude saved for you. Scores and fair values are this page's own model and not investment advice." : US_SRC;
+  $("fq").placeholder = my ? "Search Bursa name or code" : "Search ticker or company";
+  pxStatus(MARKET);
+}
+function setMarket(m) {
+  MARKET = m; LS("market", m); state.page = 0; banner();
+  if (m === "MY" && VIEW === "hold") { VIEW = "cards"; LS("view", VIEW); state.holdEdit = false; }
+  applyMarketUI(); buildSectorChips();
+  if (m === "MY" && !MYM.loaded && !MYM.loading && (state.mcp || state.db)) loadMarketMY();
+  recompute(); updateFdStatus();
+}
+function initUI() {
+  readPal(); US_SRC = $("srcNote").textContent; applyMarketUI();
+  $("logo").innerHTML = flake({ value: 5, future: 4, past: 6, health: 5, dividend: 3 }, 30, false);
+  ["sValue", "sFuture", "sPast", "sHealth", "sDividend"].forEach(id => $(id).innerHTML = [0, 1, 2, 3, 4, 5, 6].map(v => `<option value="${v}">${v === 0 ? "Any" : "≥ " + v}</option>`).join(""));
+  buildSectorChips(); buildPresets();
+  const saved = LS("filters"); writeFilters(Object.assign({}, BLANK, saved || {}));
+  FILTER_IDS.forEach(id => { const el = $(id); el.addEventListener(el.tagName === "SELECT" || el.type === "checkbox" ? "change" : "input", () => { state.page = 0; applyFilters(); }); });
+  $("btnReset").onclick = () => { writeFilters(BLANK); state.page = 0; applyFilters(); };
+  $("prev").onclick = () => { state.page--; renderTable(); window.scrollTo({ top: 0 }); };
+  $("next").onclick = () => { state.page++; renderTable(); window.scrollTo({ top: 0 }); };
+  $("sortSel").onchange = () => { const k = $("sortSel").value; state.sort = { k, dir: k === "s" || k === "pe" ? 1 : -1 }; state.page = 0; sortRows(); renderTable(); };
+  const toggleRail = open => { $("rail").classList.toggle("open", open); $("btnFilters").setAttribute("aria-expanded", open); document.body.style.overflow = open ? "hidden" : ""; };
+  $("btnFilters").onclick = () => toggleRail(!$("rail").classList.contains("open"));
+  $("btnDone").onclick = () => toggleRail(false);
+  $("tUS").onclick = () => { if (MARKET !== "US") setMarket("US"); if (VIEW === "hold") setView("cards"); window.scrollTo({ top: 0 }); };
+  $("tMY").onclick = () => { if (MARKET !== "MY") setMarket("MY"); window.scrollTo({ top: 0 }); };
+  $("tHold").onclick = () => { if (MARKET === "MY") setMarket("US"); if (VIEW !== "hold") setView("hold"); window.scrollTo({ top: 0 }); };
+  $("tFilt").onclick = () => toggleRail(true);
+  PHONE_MQ.addEventListener("change", () => { if (!state.holdEdit) renderTable(); });
+  $("vCards").onclick = () => setView("cards"); $("vTable").onclick = () => setView("table");
+  $("vHold").onclick = () => { if (MARKET === "MY") setMarket("US"); setView("hold"); }; $("vHold").setAttribute("aria-pressed", VIEW === "hold");
+  $("mUS").onclick = () => { if (MARKET !== "US") setMarket("US"); }; $("mMY").onclick = () => { if (MARKET !== "MY") setMarket("MY"); };
+  $("vCards").setAttribute("aria-pressed", VIEW === "cards"); $("vTable").setAttribute("aria-pressed", VIEW === "table");
+  $("out").addEventListener("click", e => { const t = e.target.closest("[data-s]"); if (t) openDrawer(t.dataset.s); });
+  $("out").addEventListener("keydown", e => { if (e.key === "Enter") { const t = e.target.closest("[data-s]"); if (t) openDrawer(t.dataset.s); } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+  $("btnPx").onclick = () => MARKET === "MY" ? (MYM.loaded ? loadPricesMY(true) : loadMarketMY()) : loadPrices(true);
+  $("btnFd").onclick = () => { banner(); runFundamentals(); };
+  $("btnPause").onclick = () => { state.paused = !state.paused; $("btnPause").textContent = state.paused ? "Resume" : "Pause"; };
+  const cfg = [["cDisc", "discount", 100], ["cTerm", "terminal", 100], ["cMaxg", "maxGrowth", 100], ["cRf", "rf", 100], ["cStale", "staleDays", 1], ["cWorkers", "workers", 1]];
+  cfg.forEach(([id, k, mul]) => { $(id).value = +(set[k] * mul).toFixed(2); $(id).addEventListener("change", () => { const v = +$(id).value; if (Number.isFinite(v)) { set[k] = v / mul; LS("set", set); updateFdStatus(); recompute(); } }); });
+  $("btnAdd").onclick = () => { const list = $("addTk").value.split(/[,\s]+/).filter(Boolean); const n = addExtras(list, true); $("addMsg").textContent = n ? `Added ${n}. Refresh prices, then load fundamentals to fill them in.` : "Nothing new to add."; $("addTk").value = ""; updateFdStatus(); recompute(); };
+  recompute(); updateFdStatus();
+}
+
+function fmtDay(s) { if (!s) return "–"; const d = new Date(s); return isNaN(d) ? String(s) : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); }
+async function boot() {
+  initUI();
+  $("stPx").textContent = "loading…"; $("dotPx").className = "dot busy";
+  let data = null;
+  try { const res = await fetch("data/stocks.json", { cache: "no-cache" }); if (res.ok) data = await res.json(); } catch (e) {}
+  if (!data || !data.snaps) {
+    $("stPx").textContent = "no data yet"; $("dotPx").className = "dot";
+    banner("The data file isn't there yet. It's built by the daily job in this repo; run \"Refresh data\" under the repo's Actions tab, then reload.", "warn");
+    return;
+  }
+  state.snaps = data.snaps || {}; state.funds = data.funds || {};
+  state.pxAt = data.asOf ? Date.parse(data.asOf) : null;
+  const nPx = Object.keys(state.snaps).length, nFd = Object.keys(state.funds).length;
+  $("stPx").textContent = nPx + " quotes · as of " + fmtDay(data.asOf); $("dotPx").className = "dot ok";
+  $("stFd").textContent = nFd + " / " + UNIVERSE.length + " from SEC filings"; $("dotFd").className = "dot " + (nFd ? "ok" : "");
+  const sub = document.createElement("p"); sub.className = "datebar";
+  sub.textContent = "Prices as of " + fmtDay(data.asOf) + " (end of day). Filings up to " + fmtDay(data.filingsTo || data.asOf) + ". No analyst targets or EPS forecasts, so Future scores run low.";
+  document.querySelector("header").appendChild(sub);
+  recompute();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+function updateFdStatus() {}
+boot();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "Snowflake Stock Screener",
+  "short_name": "Snowflake",
+  "description": "Screen about 900 US stocks by a five-part snowflake score, fair value and a Shariah check, from free public data.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#141a23",
+  "theme_color": "#141a23",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
