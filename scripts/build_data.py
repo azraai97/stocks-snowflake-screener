@@ -39,6 +39,11 @@ def get(url, ua, accept="application/json", tries=3, timeout=40):
                 return json.loads(body)
         except urllib.error.HTTPError as e:
             last = e
+            if i == 0 and "sec.gov" in url and e.code == 403:
+                try:
+                    print("  SEC said:", re.sub(r"<[^>]+>|\s+", " ", e.read().decode("utf-8", "replace"))[:400], file=sys.stderr)
+                except Exception:
+                    pass
             if e.code == 404:
                 return None
             time.sleep(2 + 3 * i)
