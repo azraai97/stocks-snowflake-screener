@@ -21,7 +21,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UNIVERSE = os.path.join(ROOT, "data", "universe.json")
 OUT = os.path.join(ROOT, "data", "stocks.json")
 REPO = os.environ.get("GITHUB_REPOSITORY", "snowflake-screener")
-SEC_UA = os.environ.get("SEC_USER_AGENT") or f"SnowflakeScreener/1.0 (+https://github.com/{REPO})"
+# The SEC asks automated tools to send a contact email. Set the repo variable SEC_USER_AGENT
+# (for example "Your Name you@example.com") to use your own; the default names the Actions bot.
+SEC_UA = os.environ.get("SEC_USER_AGENT") or f"SnowflakeScreener/1.0 (github.com/{REPO}) 41898333+github-actions[bot]@users.noreply.github.com"
 WEB_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
 
@@ -209,6 +211,8 @@ def main():
     tk = get("https://www.sec.gov/files/company_tickers.json", SEC_UA) or {}
     cik = {key(v["ticker"]): int(v["cik_str"]) for v in tk.values()}
     print(f"sec tickers: {len(cik)}")
+    if not cik:
+        sys.exit("The SEC refused the request. Set the repo variable SEC_USER_AGENT to a name and contact email, then rerun.")
 
     prev = {}
     if os.path.exists(OUT):
@@ -244,8 +248,12 @@ def main():
     print(f"statements: {len(funds)} of {len(syms)}")
 
     nq = nasdaq_prices()
-    with cf.ThreadPoolExecutor(4) as ex:
-        yh = dict(zip(syms, ex.map(yahoo, syms)))
+    # Yahoo rate-limits cloud runners, so only ask it for the few symbols Nasdaq didn't price.
+    missing = [s for s in syms if not (nq.get(key(s)) or {}).get("price")]
+    yh = {}
+    for s_ in missing[:60]:
+        yh[s_] = yahoo(s_)
+        time.sleep(1.5)
     print(f"yahoo: {sum(1 for v in yh.values() if v)} charts")
 
     snaps = {}
